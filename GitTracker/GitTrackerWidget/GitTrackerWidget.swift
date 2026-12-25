@@ -18,13 +18,21 @@ struct Provider: TimelineProvider {
     // WIDGET PLACEHOLDER
     // -------------------------
     func placeholder(in context: Context) -> SimpleEntry {
-        SimpleEntry(date: Date(), totalContributions: 0, tokenFound: false)
+        SimpleEntry(date: Date(),
+                    totalContributions: 0,
+                    tokenFound: false,
+                    apiSuccess: false
+                    )
     }
     
     // WIDGET SNAPSHOT
     // --------------------------
     func getSnapshot(in context: Context, completion: @escaping (SimpleEntry) -> ()) {
-        let entry = SimpleEntry(date: Date(), totalContributions: 0, tokenFound: false)
+        let entry = SimpleEntry(date: Date(),
+                                totalContributions: 0,
+                                tokenFound: false,
+                                apiSuccess: true
+                                )
         completion(entry)
     }
     
@@ -47,12 +55,19 @@ struct Provider: TimelineProvider {
                 forKey: "totalContributions"
             ) ?? 0
             
+            // TEMP API SUCCESS TEST_____Temp
+            var apiSuccess = false
+            
             // FETCH LATEST CNTRIBUTIONS FROM GITUB
             if let token = KeychainHelper.loadToken() {
                 do {
                     totalContributions = try await fetchGitHubContributions(
                         token: token
                     )
+                    
+                    // TEMP API SUCCESS TEST____Temp
+                    apiSuccess = true
+                    
                 } catch {
                     print("Widget contribution fetch failed: \(error)")
                 }
@@ -61,7 +76,8 @@ struct Provider: TimelineProvider {
             let entry = SimpleEntry(
                 date: Date(),
                 totalContributions: totalContributions,
-                tokenFound: tokenFound
+                tokenFound: tokenFound,
+                apiSuccess: apiSuccess
             )
             // CREATE TIMELINE
             let timeline = Timeline(
@@ -87,6 +103,8 @@ struct SimpleEntry: TimelineEntry {
     let totalContributions: Int
     // Temp keychain test___temp
     let tokenFound: Bool
+    // TEMP API SUCCESS TEST___temp
+    let apiSuccess: Bool
 }
 
 // WIDGET ENTRY VIEW
@@ -207,6 +225,10 @@ struct GitTrackerWidgetEntryView : View {
             Text(entry.tokenFound ? "Token Found" : "Token Not Found")
                 .font(.caption)
             
+            // Temp API success test_______temp
+            Text(entry.apiSuccess ? "API Success" : "API Failed")
+                .font(.caption)
+            
             
             // MONTH LABELS
             HStack(spacing: 3) {
@@ -301,7 +323,11 @@ struct GitTrackerWidget: Widget {
 #Preview(as: .systemMedium) {
     GitTrackerWidget()
 } timeline: {
-    SimpleEntry(date: .now, totalContributions: 428, tokenFound: false)
+    SimpleEntry(date: .now,
+                totalContributions: 428,
+                tokenFound: false,
+                apiSuccess: false
+                )
 }
 
 
