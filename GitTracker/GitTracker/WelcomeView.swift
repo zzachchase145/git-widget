@@ -7,6 +7,7 @@
 
 // IMPORTS
 import SwiftUI
+import WidgetKit
 
 
 // WELCOME
@@ -17,7 +18,7 @@ struct WelcomeView: View {
     @Binding var isAuthenticated: Bool
     
     // GITHUB CONTRIBUTIONS COUNT__temp
-    let totalContributions: Int
+    let totalContributions: Int?
     
     // DISCONNECT STATUS
     @State private var disconnectMessage = ""
@@ -35,7 +36,7 @@ struct WelcomeView: View {
             Text("Connected to GitHub")
             
             // GITHUB CONTRIBUTIONS DISPLAY__Temp
-            Text("Total Contributions: \(totalContributions)")
+            Text("Total Contributions: \(totalContributions.map(String.init) ?? "—")")
                 .font(.headline)
             
             // DISCONNECT BUTTON
@@ -46,6 +47,8 @@ struct WelcomeView: View {
                 
                 // CHECK DELETED RESULT
                 if deleted {
+                    ContributionSnapshot.resetSession()
+                    WidgetCenter.shared.reloadTimelines(ofKind: "GitTrackerWidget")
                     isAuthenticated = false
                 } else {
                     disconnectMessage = "Unable to disconnect from GitHub."

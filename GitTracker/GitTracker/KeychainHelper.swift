@@ -5,115 +5,90 @@
 //  Created by Zach Chase on 08/10/2026.
 //
 
-// IMPORTS
 import Foundation
 import Security
 
-
-// KEYCHAIN HELPER
 struct KeychainHelper {
-    
-    
-    
-    // SAVE GITHUB TOKEN
-    // ----------------------------------------
-    static func saveToken(_ token: String) -> Bool {
-        // CONVERT TOKEN TO DATA
-        guard let tokenData = token.data(using: .utf8) else {
-            return false
-        }
-        // KEYCHAIN QUERY
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: "GitTracker",
-            kSecAttrAccount as String: "GitHubToken",
-            kSecAttrAccessGroup as String: "com.zachchase.GitTracker.SharedKeychain"
-        ]
-        // KEYCHAIN SAVE ATTRIBUTES
-        var attributes = query
-        
-        attributes[kSecValueData as String] = tokenData
-        attributes[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        
-        // SAVE TOKEN TO KEYCHAIN
-        let status = SecItemAdd(attributes as CFDictionary, nil)
-        
-        // UPDATE EXISTING TOKEN
-        if status == errSecDuplicateItem {
-            
-            // REPLACEMENT TOKEN DATA
-            let updateAttributes: [String: Any] = [
-                kSecValueData as String: tokenData
-            ]
-            // UPDATE KEYCHAIN ENTRY
-            let updateStatus = SecItemUpdate(
-                query as CFDictionary,
-                updateAttributes as CFDictionary
-            )
-            // CHECK UPDATE RESULT
-            return updateStatus == errSecSuccess
-        }
-        
-        // CHECK SAVE RESULT
-        if status != errSecSuccess {
-            print("Keychain save failed with status: \(status)")
-        }
-        
-        return status == errSecSuccess
-    }
-    
-    
-    
-    // LOAD GITHUB TOKEN
-    // ---------------------------------
-    static func loadToken() -> String? {
-        
-        // KEYCHAIN LOOKUP QUERY
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: "GitTracker",
-            kSecAttrAccount as String: "GitHubToken",
-            kSecReturnData as String: true,
-            kSecMatchLimit as String: kSecMatchLimitOne,
-            kSecAttrAccessGroup as String: "com.zachchase.GitTracker.SharedKeychain"
-        ]
-        // RETRIEVE TOKEN FROM KEYCHAIN
-        var result: CFTypeRef?
-        
-        let status = SecItemCopyMatching(query as CFDictionary, &result)
-        
-        // CHECK KEYCHAIN RESULT
-        guard status == errSecSuccess,
-              let tokenData = result as? Data else {
+    // Use the prefix actually signed into this process. Never fall back to an
+    // unrestricted search or deletion if the entitlement is missing or ambiguous.
+    private static let tokenQuery: [String: Any]? = {
+        guard let task = SecTaskCreateFromSelf(nil),
+              let groups = SecTaskCopyValueForEntitlement(
+                task, "keychain-access-groups" as CFString, nil
+              ) as? [String] else {
+            #if DEBUG
+            print("Keychain access groups unavailable")
+            #endif
             return nil
         }
-        // CONVERT TOKEN DATA TO STRING
-        return String(data: tokenData, encoding: .utf8)
-        
-    }
-    
-    
-    
-    // DELETE GITHUB TOKEN
-    // ----------------------------------
-    static func deleteToken() -> Bool {
-        
-        // KEYCHAIN DELETE QUERY
-        let query: [String: Any] = [
+
+        let matches = groups.filter { $0.hasSuffix(".com.zachchase.GitTracker.SharedKeychain") }
+        guard matches.count == 1, let group = matches.first else {
+            #if DEBUG
+            print("Expected one shared GitTracker Keychain group")
+            #endif
+            return nil
+        }
+
+        return [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: "GitTracker",
             kSecAttrAccount as String: "GitHubToken",
-            kSecAttrAccessGroup as String: "com.zachchase.GitTracker.SharedKeychain"
+            kSecAttrAccessGroup as String: group,
+            kSecUseDataProtectionKeychain as String: true
         ]
-        // DELETE TOKEN FROM KEYCHAIN
-        let status = SecItemDelete(query as CFDictionary)
-        
-        // CHECK DELETE RESULT
+    }()
+
+    static func saveToken(_ token: String) -> Bool {
+        guard let query = tokenQuery else {
+            return false
+        }
+
+        let values: [String: Any] = [
+            kSecValueData as String: Data(token.utf8),
+            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        ]
+        var attributes = query
+        attributes.merge(values) { _, new in new }
+        let status = SecItemAdd(attributes as CFDictionary, nil)
+        if status == errSecDuplicateItem {
+            return succeeded("update", SecItemUpdate(query as CFDictionary, values as CFDictionary))
+        }
+        return succeeded("add", status)
+    }
+
+    static func loadToken() -> String? {
+        guard var query = tokenQuery else {
+            return nil
+        }
+        query[kSecReturnData as String] = true
+        query[kSecMatchLimit as String] = kSecMatchLimitOne
+
+        var result: CFTypeRef?
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        guard succeeded("load", status) else {
+            return nil
+        }
+        guard let data = result as? Data, let token = String(data: data, encoding: .utf8) else {
+            #if DEBUG
+            print("Keychain token decoding failed")
+            #endif
+            return nil
+        }
+        return token
+    }
+
+    static func deleteToken() -> Bool {
+        guard let query = tokenQuery else {
+            return false
+        }
+        return succeeded("delete", SecItemDelete(query as CFDictionary))
+    }
+
+    private static func succeeded(_ operation: StaticString, _ status: OSStatus) -> Bool {
+        #if DEBUG
+        print("Keychain \(operation) status \(status)")
+        #endif
         return status == errSecSuccess
     }
-    
-    
-    
-    
-    
 }

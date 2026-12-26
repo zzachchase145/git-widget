@@ -6,6 +6,7 @@
 //
 
 import SwiftUI
+import WidgetKit
 
 // SIGN IN
 // --------------------------------
@@ -42,6 +43,8 @@ struct SignInView: View {
                             let saved = KeychainHelper.saveToken(githubToken)
                             // CHECK KEYCHAIN SAVE RESULT
                             if saved {
+                                ContributionSnapshot.resetSession()
+                                WidgetCenter.shared.reloadTimelines(ofKind: "GitTrackerWidget")
                                 isAuthenticated = true
                             } else {
                                 authMessage = "Unable to save GitHub token."

@@ -19,7 +19,7 @@ struct Provider: TimelineProvider {
     // -------------------------
     func placeholder(in context: Context) -> SimpleEntry {
         SimpleEntry(date: Date(),
-                    totalContributions: 0,
+                    snapshot: nil,
                     tokenFound: false,
                     apiSuccess: false
                     )
@@ -29,9 +29,9 @@ struct Provider: TimelineProvider {
     // --------------------------
     func getSnapshot(in context: Context, completion: @escaping (SimpleEntry) -> ()) {
         let entry = SimpleEntry(date: Date(),
-                                totalContributions: 0,
+                                snapshot: nil,
                                 tokenFound: false,
-                                apiSuccess: true
+                                apiSuccess: false
                                 )
         completion(entry)
     }
@@ -44,136 +44,80 @@ struct Provider: TimelineProvider {
     ) {
         
         Task {
-            // TEMPORARY KEYCHAIN TEST ___ Temp
-            let tokenFound = KeychainHelper.loadToken() != nil
-            
-            // READ CACHED CONTRIBUTIONS
-            let sharedDefaults = UserDefaults(
-                suiteName: "group.com.zachchase.GitTracker"
-            )
-            var totalContributions = sharedDefaults?.integer(
-                forKey: "totalContributions"
-            ) ?? 0
-            
-            // TEMP API SUCCESS TEST_____Temp
+            let defaults = ContributionSnapshot.shared
+            let session = defaults?.string(forKey: ContributionRefresh.sessionKey)
+            let token = KeychainHelper.loadToken()
+            var snapshot: ContributionSnapshot?
             var apiSuccess = false
-            
-            // FETCH LATEST CNTRIBUTIONS FROM GITUB
-            if let token = KeychainHelper.loadToken() {
+            if let token {
                 do {
-                    totalContributions = try await fetchGitHubContributions(
-                        token: token
-                    )
-                    
-                    // TEMP API SUCCESS TEST____Temp
+                    snapshot = try await fetchGitHubContributions(token: token, session: session)
                     apiSuccess = true
-                    
+                    #if DEBUG
+                    print("Widget timeline fetched contributions")
+                    #endif
                 } catch {
-                    print("Widget contribution fetch failed: \(error)")
+                    snapshot = ContributionSnapshot.cached(from: defaults)
+                    #if DEBUG
+                    let failure = error as NSError
+                    if error is ContributionRefresh {
+                        print("Widget contribution request deferred by rate limit")
+                    } else if failure.domain == NSURLErrorDomain {
+                        print("Widget contribution URL error: \(failure.code)")
+                    } else if error is DecodingError {
+                        print("Widget contribution response decoding failed")
+                    } else {
+                        print("Widget contribution fetch failed")
+                    }
+                    #endif
                 }
             }
-            // CREATE CURRENT ENTRY
+            let unchanged = session == defaults?.string(forKey: ContributionRefresh.sessionKey)
+            let now = Date()
             let entry = SimpleEntry(
-                date: Date(),
-                totalContributions: totalContributions,
-                tokenFound: tokenFound,
-                apiSuccess: apiSuccess
+                date: now,
+                snapshot: unchanged ? snapshot : nil,
+                tokenFound: unchanged && token != nil,
+                apiSuccess: unchanged && apiSuccess,
+                deferred: !apiSuccess && token != nil && ContributionRefresh.retryDate(defaults) > now
             )
-            // CREATE TIMELINE
-            let timeline = Timeline(
-                entries: [entry],
-                policy: .atEnd
-            )
-            // SEND TIMELINE TO WIDGETKIT
-            completion(timeline)
+            let next = ContributionRefresh.next(after: now, defaults: defaults)
+            completion(Timeline(entries: [entry], policy: .after(next)))
         }
-        
-        
     }
-    
-  
-    
 }
-
 
 // WIDGET TIMELINE ENTRY
 // ---------------------------------
 struct SimpleEntry: TimelineEntry {
     let date: Date
-    let totalContributions: Int
+    let snapshot: ContributionSnapshot?
     // Temp keychain test___temp
     let tokenFound: Bool
     // TEMP API SUCCESS TEST___temp
     let apiSuccess: Bool
+    var deferred = false
 }
 
 // WIDGET ENTRY VIEW
 // --------------------------------------
 struct GitTrackerWidgetEntryView : View {
-    var entry: Provider.Entry
-    
-    // CURRENT WEEKDAY
-    private var currentWeekday: Int {
-        Calendar.current.component(.weekday, from: Date())
+    let entry: Provider.Entry
+    private let window: ContributionWindow
+
+    init(entry: Provider.Entry) {
+        self.entry = entry
+        window = ContributionWindow(date: entry.date)
     }
-    
-    
-    // WEEKDAY ORDERING LOGIC
-    // ----------------------------
-    private var currentRow: Int {
-        if currentWeekday == 1 {
-            return 6
-        } else {
-            return currentWeekday - 2
-        }
-    }
-    
-    
-    // CURRENT WEEK DATE LOGIC
-    // -----------------------------------
-    private var startOfCurrentWeek: Date {
-        var calendar = Calendar.current
-        calendar.firstWeekday = 2
-        
-        // TEMP TEST DATE
-        //let testDate = calendar.date(
-        //    from: DateComponents(year: 2026, month: 10, day: 17)
-        //)!
-        
-        let components = calendar.dateComponents(
-            [.yearForWeekOfYear, .weekOfYear],
-            from: Date()
-        )
-        return calendar.date(from: components)!
-    }
-    
-    
-    // ASSIGN SQUARE IT'S DATE LOGIC FUNC
-    // ------------------------------------
+
     private func dateForSquare(row: Int, column: Int) -> Date {
-        let weeksBack = 23 - column
-        let calendar = Calendar.current
-        
-        let weekStart = calendar.date(
-            byAdding: .weekOfYear,
-            value: -weeksBack,
-            to: startOfCurrentWeek
-        )!
-        
-        let squareDate = calendar.date(
-            byAdding: .day,
-            value: row,
-            to: weekStart
-        )!
-        
-        return squareDate
+        window.dateForSquare(row: row, column: column)
     }
-    
-    
+
     // FIRST FULL WEEK IDENTIFIER HELPER
     // -----------------------------------
     private func monthLabel(for column: Int) -> String? {
-        let calendar = Calendar.current
+        let calendar = window.calendar
         let monday = dateForSquare(row: 0, column: column)
         
         let day = calendar.component(.day, from: monday)
@@ -212,13 +156,8 @@ struct GitTrackerWidgetEntryView : View {
     // -------------------------------
     var body: some View {
         VStack (spacing: 4) {
-            // TEMP SQUARE DATE DEBUG
-            //Text(
-            //    "\(dateForSquare(row: 0, column: 22).formatted(date: .long, time: .omitted)) -> \(dateForSquare(row: 6, column: 22).formatted(date: .long, time: .omitted))"
-            //)
-            
-            // GITHUB CONTRIBUTIONS DISPLAY
-            Text("Total Contributions: \(entry.totalContributions)")
+            let total = entry.snapshot?.annualTotal(in: window)
+            Text("Total Contributions: \(total.map(String.init) ?? "—")")
                 .font(.headline)
             
             // Temp keychain test____temp
@@ -226,7 +165,12 @@ struct GitTrackerWidgetEntryView : View {
                 .font(.caption)
             
             // Temp API success test_______temp
-            Text(entry.apiSuccess ? "API Success" : "API Failed")
+            let status = entry.deferred ? "API Deferred" : "API Failed"
+            let source = entry.apiSuccess ? "API Success" : (entry.snapshot == nil ? status : status + " · Cached")
+            let lastFetch = entry.snapshot?.fetchedAt?.formatted(date: .numeric, time: .standard) ?? "—"
+            Text("\(source) · \(lastFetch)")
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
                 .font(.caption)
             
             
@@ -255,24 +199,19 @@ struct GitTrackerWidgetEntryView : View {
             VStack(spacing: 3) {
                 ForEach(0..<7, id: \.self) { row in
                 
-                HStack(spacing: 3) {
-                    ForEach(0..<24, id: \.self) { column in
-                        
-                        //let squareDate = dateForSquare(row: row, column: column)
-                        
-                        if column != 23 || row <= currentRow {
-                            RoundedRectangle(cornerRadius: 2)
-                                .fill(
-                                    row == 3 && column == 10 ? Color.green.opacity(0.30) :
-                                    row == 3 && column == 11 ? Color.green.opacity(0.50) :
-                                    row == 3 && column == 12 ? Color.green.opacity(0.75) :
-                                    row == 3 && column == 13 ? Color.green :
-                                    row == 1 && column == 16 ? Color.green.opacity(0.50) :
-                                    row == 5 && column == 18 ? Color.green :
-                                    row == 2 && column == 20 ? Color.green.opacity(0.75) :
-                                    row == 6 && column == 21 ? Color.green.opacity(0.30) :
-                                    Color.gray.opacity(0.20)
-                                )
+                    HStack(spacing: 3) {
+                        ForEach(0..<24, id: \.self) { column in
+
+                            if column != 23 || row <= window.currentRow {
+                                let day = entry.snapshot?.day(row: row, column: column, in: window)
+                                let square = RoundedRectangle(cornerRadius: 2)
+                                Group {
+                                    if let level = day?.contributionLevel {
+                                        square.fill((level == .none ? Color.gray : Color.green).opacity(level.opacity))
+                                    } else {
+                                        square.strokeBorder(Color.secondary.opacity(0.45), lineWidth: 1)
+                                    }
+                                }
                                 .frame(width: 10, height: 10)
                             }
                         }
@@ -324,7 +263,7 @@ struct GitTrackerWidget: Widget {
     GitTrackerWidget()
 } timeline: {
     SimpleEntry(date: .now,
-                totalContributions: 428,
+                snapshot: nil,
                 tokenFound: false,
                 apiSuccess: false
                 )

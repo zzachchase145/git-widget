@@ -16,7 +16,8 @@ struct GitTrackerApp: App {
     @State private var isAuthenticated = false
     
     // GITHUB CONTRIBUTIONS STATE
-    @State private var totalContributions: Int = 0
+    @State private var contributions: ContributionSnapshot?
+    @State private var loadingContributions = false
     
     // STARTUP AUTHENTICATION CHECK
     @State private var isCheckingAuthentication = true
@@ -67,8 +68,7 @@ struct GitTrackerApp: App {
                     // AUTHENTICATED SCREEN
                     WelcomeView(
                         isAuthenticated: $isAuthenticated,
-                        // Temp
-                        totalContributions: totalContributions
+                        totalContributions: contributions?.annualTotal(in: ContributionWindow(date: Date()))
                     )
                     
                 } else {
@@ -76,6 +76,9 @@ struct GitTrackerApp: App {
                     SignInView(isAuthenticated: $isAuthenticated)
                 }
                 
+            }
+            .onChange(of: isAuthenticated) { _, connected in
+                if !connected { contributions = nil }
             }
             // STARTUP AUTHENTICATION TASK
             .task {
@@ -151,15 +154,22 @@ struct GitTrackerApp: App {
     // ---------------------------------
     @MainActor
     private func loadContributions() async {
-        guard let token = KeychainHelper.loadToken() else {
+        guard !loadingContributions else { return }
+        let session = ContributionSnapshot.shared?.string(forKey: ContributionRefresh.sessionKey)
+        guard let token = KeychainHelper.loadToken() else { return }
+        if let cached = ContributionSnapshot.cached(), cached.isRecent(at: Date()) {
+            contributions = cached
             return
         }
+        loadingContributions = true
+        defer { loadingContributions = false }
         do {
-            let total = try await fetchGitHubContributions(token: token)
-            totalContributions = total
-            print("GitHub Total Contributions: \(total)")
+            let result = try await fetchGitHubContributions(token: token, session: session)
+            if isAuthenticated && session == ContributionSnapshot.shared?.string(forKey: ContributionRefresh.sessionKey) {
+                contributions = result
+            }
         } catch {
-            print("Failed to fetch contributions: \(error)")
+            print("Failed to fetch contributions")
         }
     }
     

@@ -4,4 +4,4 @@ xcuserdata/
 # Local enviroment variables / secrets
 .env
 .env.*
-!.env.example
+ai-reports
