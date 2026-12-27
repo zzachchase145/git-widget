@@ -18,24 +18,13 @@ struct Provider: TimelineProvider {
     // WIDGET PLACEHOLDER
     // -------------------------
     func placeholder(in context: Context) -> SimpleEntry {
-        SimpleEntry(date: Date(),
-                    snapshot: nil,
-                    tokenFound: false,
-                    apiSuccess: false
-                    )
+        SimpleEntry(date: Date(), snapshot: nil, state: .loading)
     }
-    
-    // WIDGET SNAPSHOT
-    // --------------------------
+
     func getSnapshot(in context: Context, completion: @escaping (SimpleEntry) -> ()) {
-        let entry = SimpleEntry(date: Date(),
-                                snapshot: nil,
-                                tokenFound: false,
-                                apiSuccess: false
-                                )
-        completion(entry)
+        completion(placeholder(in: context))
     }
-    
+
     // WIDGET TIMELINE
     // -----------------------------------
     func getTimeline(
@@ -48,11 +37,9 @@ struct Provider: TimelineProvider {
             let session = defaults?.string(forKey: ContributionRefresh.sessionKey)
             let token = KeychainHelper.loadToken()
             var snapshot: ContributionSnapshot?
-            var apiSuccess = false
             if let token {
                 do {
                     snapshot = try await fetchGitHubContributions(token: token, session: session)
-                    apiSuccess = true
                     #if DEBUG
                     print("Widget timeline fetched contributions")
                     #endif
@@ -77,9 +64,7 @@ struct Provider: TimelineProvider {
             let entry = SimpleEntry(
                 date: now,
                 snapshot: unchanged ? snapshot : nil,
-                tokenFound: unchanged && token != nil,
-                apiSuccess: unchanged && apiSuccess,
-                deferred: !apiSuccess && token != nil && ContributionRefresh.retryDate(defaults) > now
+                state: unchanged && token != nil ? .connected : .disconnected
             )
             let next = ContributionRefresh.next(after: now, defaults: defaults)
             completion(Timeline(entries: [entry], policy: .after(next)))
@@ -92,11 +77,8 @@ struct Provider: TimelineProvider {
 struct SimpleEntry: TimelineEntry {
     let date: Date
     let snapshot: ContributionSnapshot?
-    // Temp keychain test___temp
-    let tokenFound: Bool
-    // TEMP API SUCCESS TEST___temp
-    let apiSuccess: Bool
-    var deferred = false
+    enum State { case loading, disconnected, connected }
+    let state: State
 }
 
 // WIDGET ENTRY VIEW
@@ -152,80 +134,104 @@ struct GitTrackerWidgetEntryView : View {
     }
     
     
-    // WIDGET LABELING LOGIC
-    // -------------------------------
-    var body: some View {
-        VStack (spacing: 4) {
-            let total = entry.snapshot?.annualTotal(in: window)
-            Text("Total Contributions: \(total.map(String.init) ?? "—")")
-                .font(.headline)
-            
-            // Temp keychain test____temp
-            Text(entry.tokenFound ? "Token Found" : "Token Not Found")
-                .font(.caption)
-            
-            // Temp API success test_______temp
-            let status = entry.deferred ? "API Deferred" : "API Failed"
-            let source = entry.apiSuccess ? "API Success" : (entry.snapshot == nil ? status : status + " · Cached")
-            let lastFetch = entry.snapshot?.fetchedAt?.formatted(date: .numeric, time: .standard) ?? "—"
-            Text("\(source) · \(lastFetch)")
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
-                .font(.caption)
-            
-            
-            // MONTH LABELS
-            HStack(spacing: 3) {
-                ForEach(0..<24, id: \.self) { column in
-                    let normalLabel = monthLabel(for: column)
-                    
-                    let label = if column == 0,
-                                   let nextColumn = nextMonthLabelColumn(),
-                                   nextColumn >= 2 {
-                        normalLabel ?? leftEdgeMonthLabel()
-                    } else {
-                        normalLabel ?? ""
-                    }
-                                     
-                    Text(label)
-                        .fixedSize()
-                        .frame(width: 10, alignment: .leading)
-                }
-            }
-            .padding(.top, 2)
-            
-            
-            // WIDGET COMMIT GRID LOGIC
-            VStack(spacing: 3) {
-                ForEach(0..<7, id: \.self) { row in
-                
-                    HStack(spacing: 3) {
-                        ForEach(0..<24, id: \.self) { column in
+    private let side: CGFloat = 10
+    private let gap: CGFloat = 3
 
-                            if column != 23 || row <= window.currentRow {
-                                let day = entry.snapshot?.day(row: row, column: column, in: window)
-                                let square = RoundedRectangle(cornerRadius: 2)
-                                Group {
-                                    if let level = day?.contributionLevel {
-                                        square.fill((level == .none ? Color.gray : Color.green).opacity(level.opacity))
-                                    } else {
-                                        square.strokeBorder(Color.secondary.opacity(0.45), lineWidth: 1)
-                                    }
-                                }
-                                .frame(width: 10, height: 10)
-                            }
-                        }
-                    } .frame(maxWidth: .infinity, alignment: .leading)
+    var body: some View {
+        if let snapshot = entry.snapshot {
+            VStack(spacing: 4) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text("This Year's Contributions")
+                        .font(.system(size: 15, weight: .semibold))
+                    Spacer(minLength: 0)
+                    if let total = snapshot.annualTotal(in: window) {
+                        Text(total, format: .number)
+                            .font(.system(size: 19, weight: .bold))
+                            .monospacedDigit()
+                            .layoutPriority(1)
+                    } else {
+                        Text("Unavailable").font(.caption)
+                    }
+                }
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .frame(width: 309, height: 24)
+
+                monthLabels
+                calendarGrid(snapshot)
+            }
+            .fixedSize()
+            // Center the 309-point grid on a whole-point origin in even-width widgets.
+            .padding(.trailing, 1)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            VStack(spacing: 6) {
+                Text("This Year's Contributions")
+                    .font(.system(size: 15, weight: .semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                switch entry.state {
+                case .loading:
+                    Text("Loading contributions…")
+                case .disconnected:
+                    Text("Open GitTracker to connect GitHub.")
+                case .connected:
+                    Text("Contributions are temporarily unavailable.")
                 }
             }
-            .padding(.top, 5)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        
-        Spacer()
+    }
+
+    private var monthLabels: some View {
+        HStack(spacing: gap) {
+            ForEach(0..<24, id: \.self) { column in
+                let normalLabel = monthLabel(for: column)
+                let label = if column == 0,
+                               let nextColumn = nextMonthLabelColumn(),
+                               nextColumn >= 2 {
+                    normalLabel ?? leftEdgeMonthLabel()
+                } else {
+                    normalLabel ?? ""
+                }
+
+                Color.clear
+                    .frame(width: side, height: 14)
+                    .overlay(alignment: .leading) {
+                        Text(label)
+                            .font(.system(size: 12))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                            .frame(width: 2 * side + gap, alignment: .leading)
+                    }
+            }
+        }
+    }
+
+    private func calendarGrid(_ snapshot: ContributionSnapshot) -> some View {
+        VStack(alignment: .leading, spacing: gap) {
+            ForEach(0..<7, id: \.self) { row in
+                HStack(spacing: gap) {
+                    ForEach(0..<24, id: \.self) { column in
+                        if column != 23 || row <= window.currentRow {
+                            let day = snapshot.day(row: row, column: column, in: window)
+                            let square = RoundedRectangle(cornerRadius: 2)
+                            Group {
+                                if let level = day?.contributionLevel {
+                                    square.fill((level == .none ? Color.gray : Color.green).opacity(level.opacity))
+                                } else {
+                                    square.strokeBorder(Color.secondary.opacity(0.45), lineWidth: 1)
+                                }
+                            }
+                            .frame(width: side, height: side)
+                        }
+                    }
+                }
+            }
+        }
     }
 }
-
-
 
 // WIDGET CONFIGURATION
 // ----------------------------------
@@ -249,11 +255,12 @@ struct GitTrackerWidget: Widget {
             }
         }
         // WIDGET GALLERY INFORMATION
-        .configurationDisplayName("My Widget")
-        .description("This is an example widget.")
+        .configurationDisplayName("GitTracker")
+        .description("View this year's GitHub contributions and the past 24 weeks.")
         
         // SUPPORTED WIDGET SIZES
         .supportedFamilies([.systemMedium])
+        .contentMarginsDisabled()
     }
 }
 
@@ -262,11 +269,5 @@ struct GitTrackerWidget: Widget {
 #Preview(as: .systemMedium) {
     GitTrackerWidget()
 } timeline: {
-    SimpleEntry(date: .now,
-                snapshot: nil,
-                tokenFound: false,
-                apiSuccess: false
-                )
+    SimpleEntry(date: .now, snapshot: nil, state: .loading)
 }
-
-

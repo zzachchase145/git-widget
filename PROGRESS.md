@@ -89,7 +89,7 @@ The following functionality exists in the supplied source code. Its presence doe
 - [x] Widget timeline provider.
 - [x] Widget contribution-fetching implementation.
 - [ ] Verify application refresh behaviour.
-- [ ] Verify widget timeline execution.
+- [x] Verify widget timeline execution.
 - [ ] Finalise widget refresh policy.
 - [ ] Verify offline and cached-data behaviour.
 
@@ -97,7 +97,7 @@ The following functionality exists in the supplied source code. Its presence doe
 
 ### Widget Execution and Shared Keychain Access
 
-The historical investigation below predates Phase 2B. Shared retrieval and API Success were observed in Debug. Autonomous desktop fetching remains unverified.
+The historical investigation below predates Phase 2B. Shared retrieval and API Success were observed in Debug. The owner subsequently demonstrated autonomous desktop refresh.
 
 The previous development session focused on establishing whether the widget extension could access the GitHub token stored by the main application.
 
@@ -126,7 +126,7 @@ It is a suspected issue, not a confirmed root cause.
 - [x] Inspect application and extension build settings.
 - [x] Inspect code-signing configuration.
 - [x] Verify effective signed entitlements.
-- [ ] Verify widget timeline execution independently of preview rendering.
+- [x] Verify widget timeline execution independently of preview rendering.
 - [ ] Capture Keychain operation status codes without exposing credentials.
 - [ ] Verify token storage in the application.
 - [x] Owner observed Token Found in a fresh Debug widget timeline.
@@ -145,8 +145,8 @@ The following are source-level observations and require investigation.
 - [x] Request the next timeline after 15 minutes subject to rate limits.
 - [ ] Widget placeholder and snapshot values are not fully representative of actual runtime state.
 - [x] Use GitHub intensity levels for widget colours.
-- [ ] Temporary widget authentication and API status labels remain visible.
-- [ ] Widget gallery name and description remain generic.
+- [x] Remove temporary authentication, API and timestamp labels.
+- [x] Replace generic widget gallery copy.
 - [ ] Calendar date calculations contain force-unwrapped values.
 - [ ] Minimum GitHub token permissions remain unverified.
 
@@ -198,17 +198,17 @@ Historical inspection findings at the time of the audit. See the development log
 - [ ] Verify account disconnection and cache clearing.
 - [ ] Establish minimum token permissions.
 
-#### Independent widget acceptance criteria — pending
+#### Independent widget acceptance criteria — partially verified
 
 Widget independence is a permanent requirement. These owner-run checks span the existing integration, reliability and release phases. Phase 2A remains limited to shared Keychain work.
 
-- [ ] Authenticate through the main app, add the desktop widget and record the displayed contribution data.
+- [x] Authenticate through the main app, add the desktop widget and record the displayed contribution data.
 - [ ] Quit GitTracker with **Command + Q** and confirm the main app process has exited. Keep it closed for the following refresh checks.
-- [ ] Confirm a fresh WidgetKit timeline retrieves the shared Keychain token, fetches contributions directly from GitHub and displays a change since quitting. An unchanged cached display alone is insufficient evidence.
+- [x] Owner demonstrated automatic desktop refresh and a live contribution update from 508 to 509.
 - [ ] Restart the Mac, log in and leave GitTracker closed. Confirm the main app has not relaunched and verify another independent GitHub fetch and display update.
 - [ ] During a temporary network failure, confirm the last successful data remains visible. Restore connectivity and confirm a later WidgetKit refresh updates it while the app remains closed.
 - [ ] Reopen GitTracker and disconnect. Confirm the widget loses authentication, clears the account's cached data and stays signed out across subsequent timelines, including after any outstanding request completes.
-- [ ] Verify the refresh path uses native WidgetKit timelines without a background daemon, persistent helper process or external backend.
+- [x] Verify the refresh path uses native WidgetKit timelines without a background daemon, persistent helper process or external backend.
 
 Allow for WidgetKit scheduling. If no fresh timeline or changed data can be observed, record the check as inconclusive.
 
@@ -235,7 +235,7 @@ Allow for WidgetKit scheduling. If no fresh timeline or changed data can be obse
 
 ### Phase 5 — Production Polish
 
-- [ ] Remove temporary debugging UI.
+- [x] Remove temporary debugging UI.
 - [ ] Remove unnecessary debug logging.
 - [ ] Review code readability.
 - [ ] Finalise widget wording.
@@ -245,6 +245,8 @@ Allow for WidgetKit scheduling. If no fresh timeline or changed data can be obse
 - [ ] Finalise README.md.
 
 ### Phase 6 — Testing and Distribution
+
+- [ ] During pre-release visual QA for the App Store, revisit the medium calendar’s 0.5-point left offset across supported devices. Evaluate alternative whole-point square sizes and grid geometry using the calculation in [DESIGN.md](DESIGN.md#pre-release-visual-quality-assurance). Verify exact centring, balanced padding, identical squares, uniform gaps and pixel alignment at each supported scale. Regression-test the existing calendar date logic without changing it.
 
 - [ ] Complete security review.
 - [ ] Complete functional testing.
@@ -337,3 +339,29 @@ Standalone synthetic tests passed for date mapping, missing versus zero, intensi
 Owner confirmed Token Found, API Success, annual total 508 and live daily squares visually consistent with GitHub. Exhaustive date agreement remains open.
 
 Implemented a requested 15-minute timeline interval, rate-limit cooldowns, snapshot timestamps, cached status and reload requests on successful sign-in and disconnect. Synthetic refresh and calendar tests and signed Debug verification passed. Actual desktop intervals, contribution latency with the app quit, restart, offline recovery and disconnect remain unverified. The 30-minute target is best effort.
+
+### 26 December 2026 — Autonomous update demonstrated and widget cleaned up
+
+The owner saw 508 contributions at the successful API timestamp 20:23:42, manually made a qualifying GitHub contribution and saw 509 at 20:55:43 without a manual refresh. This successfully demonstrates autonomous desktop refresh and a live contribution update. The observations are 32 minutes and 1 second apart. Intermediate refreshes may have occurred. Neither the actual refresh interval nor publication latency can be derived. WidgetKit controls scheduling and the requested interval remains 15 minutes.
+
+Removed technical status rows, retained internal Debug diagnostics and fitted the header, labels and grid to the available space. The signed Debug build, strict signature checks, embedded widget checks and standalone regressions passed. The running extension mapped the rebuilt Xcode library. Synthetic SwiftUI renders fit at two tested sizes. Owner review of actual desktop appearance remains pending, along with restart persistence, disconnect, offline recovery and broader reliability testing.
+
+### 26 December 2026 — Widget size refinements
+
+The owner approved the cleaned-up design. Increased the title to 15 points, month labels to 12 points and square sides by 0.5 point. The annual count stayed pixel-identical in three synthetic before-and-after comparisons. Signed Debug verification and existing offline tests passed. The desktop extension loaded the final library and one registration remained. Owner visual review of these refinements is pending.
+
+### 26 December 2026 — Calendar spacing correction
+
+Restored fixed 3-point row and column gaps with one shared square side, retaining the 0.5-point increase and 2-point corners. Only the outer margins absorb the additional grid size. Six synthetic renders measured uniform 3-point gaps. Fractional square edges can still vary by one physical pixel. The signed build and offline tests passed, one registration remained and the running extension mapped the rebuilt library. Desktop visual review pending.
+
+### 26 December 2026 — Fixed whole-point calendar
+
+Restored the original fixed sizing approach with 11-point squares, one point larger than the original 10. Kept 3-point gaps, 2-point corners and approved typography. All 168 cells matched in each of six synthetic renders across 1× and 2×. The signed build and offline tests passed, one registration remained and the running extension mapped the updated library. Owner review of actual desktop fit remains pending.
+
+### 27 December 2026 — Calendar geometry refinement
+
+After owner review, restored 10-point squares and removed the extra bottom inset. The 309 × 88 point calendar now matches the header width. Fixed 3-point gaps and 2-point corners remain. A direct comparison with the pre-edit working copy confirmed no date logic changes. All 168 cells matched within each of six offscreen renders across 1× and 2×. Offline regressions, signed Debug build and embedding checks passed. Exactly one extension remained registered and the desktop process loaded the rebuilt library.
+
+### 27 December 2026 — Medium widget approved for this milestone
+
+The owner approved the 309 × 88 point calendar with 10 × 10 point squares, 3-point gaps on both axes and 2-point corners. The final audit confirmed uniform rendering at 1× and 2×, balanced vertical padding and no clipping or overflow in the tested frames. The owner temporarily accepts 1 point more padding on the right, leaving the grid 0.5 points left of centre to preserve whole-pixel rendering. Phase 6 tracks the App Store visual review.

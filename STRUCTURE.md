@@ -109,7 +109,7 @@ Primary functions:
 - loadToken()
 - deleteToken()
 
-Resolves the signed sharing group independently in each process and scopes all operations to the data protection Keychain. The owner observed shared retrieval in Debug. Independent desktop access and deletion remain unverified.
+Resolves the signed sharing group independently in each process and scopes all operations to the data protection Keychain. The owner observed shared retrieval in Debug. The owner later demonstrated an autonomous desktop update. Deletion still needs verification.
 
 ### GitHubContributions.swift
 
@@ -213,17 +213,10 @@ The following files are intended to support functionality across the application
 
 The owner manually manages signing identities, certificates, accounts and provisioning. Use only existing local signing configuration. If signing prerequisites are missing, stop and ask the owner to resolve them in Xcode.
 
-Run from the repository root in fish on Apple silicon with matching development profiles installed. The app scheme builds the widget dependency. This command leaves the global developer directory unchanged and does not request provisioning updates.
+Follow AGENTS.md for the registration and product path checks before building. Reuse the verified Xcode destination. From the repository root in fish, after checking buildArgs and the resolved product path as described there, run the following with the same arguments. Set app to the verified full product path first.
 
 ```fish
-set baseline (mktemp -d /private/tmp/GitTracker-baseline.XXXXXX)
-env DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcodebuild -project GitTracker/GitTracker.xcodeproj -scheme GitTracker -configuration Debug -destination 'platform=macOS,arch=arm64' -derivedDataPath "$baseline/DerivedData" build
-```
-
-After success, inspect `$baseline/DerivedData/Build/Products/Debug/GitTracker.app` and its embedded extension. The 25 December repeat build passed after manual setup. Use normal macOS trust services to verify both bundles individually.
-
-```fish
-set app "$baseline/DerivedData/Build/Products/Debug/GitTracker.app"
+env DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcodebuild $buildArgs build
 set widget "$app/Contents/PlugIns/GitTrackerWidgetExtension.appex"
 codesign --verify --strict --verbose=2 "$widget"
 codesign --verify --strict --verbose=2 "$app"
@@ -239,4 +232,4 @@ env DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcrun --sdk macosx 
 and "$testdir/tests"
 ```
 
-ContributionRefresh in GitHubContributions.swift calculates reload dates and checks GitHub response limits for both targets. GitTrackerWidget.swift applies the policy and displays the snapshot timestamp. SignInView.swift and WelcomeView.swift request targeted WidgetCenter reloads on successful credential changes. The offline harness above also covers scheduling, cooldowns, cache timestamps, session changes and year rollover.
+ContributionRefresh in GitHubContributions.swift calculates reload dates and checks GitHub response limits for both targets. GitTrackerWidget.swift applies the policy and displays the annual total and grid without exposing internal timestamps. SignInView.swift and WelcomeView.swift request targeted WidgetCenter reloads on successful credential changes. The offline harness above also covers scheduling, cooldowns, cache timestamps, session changes and year rollover.

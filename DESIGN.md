@@ -155,7 +155,7 @@ The app avoids overlapping contribution loads and reuses same-day snapshots unde
 
 ### Widget
 
-Every getTimeline call loads the shared credential independently. With a credential and no enforced cooldown, one GraphQL operation updates both the annual total and daily grid. On failure the widget reads the matching cached snapshot. API Success indicates a successful widget fetch. Cached indicates fallback and the timestamp belongs to the displayed snapshot, possibly from the app. API Deferred indicates a cooldown. Missing timestamps show an em dash. A redraw alone does not advance the time.
+Every getTimeline call loads the shared credential independently. With a credential and no enforced cooldown, one GraphQL operation updates both the annual total and daily grid. On failure the widget reads the matching cached snapshot. The widget presents the same calendar for valid live and cached data. Fetch timestamps stay in the snapshot for internal use. Fixed Debug messages and numeric error codes remain available for troubleshooting.
 
 One entry requests .after at completion plus 15 minutes or a later shared retry deadline. HTTP 403 and 429, exhausted quota, numeric Retry-After and GraphQL RATE_LIMITED trigger backoff. A valid final response with zero remaining can still update the display. There is no retry loop. See [GitHub rate limits](https://docs.github.com/en/graphql/overview/rate-limits-and-query-limits-for-the-graphql-api).
 
@@ -176,7 +176,25 @@ The current widget uses:
 
 Calendar positioning and month movement were previously tested using temporary dates.
 
-The entry date anchors the grid and month labels. GitHub NONE uses gray at 20% opacity. The four quartiles use green at 30%, 50%, 75% and 100%. Missing days use an outline. Future squares remain omitted. Missing totals display an em dash. The annual figure is independent of the visible counts.
+The entry date anchors the grid and month labels. GitHub NONE uses gray at 20% opacity. The four quartiles use green at 30%, 50%, 75% and 100%. Missing days use an outline. Future squares remain omitted. The header pairs “This Year's Contributions” with a bold annual count.
+
+### Approved medium widget geometry — 27 December 2026
+
+The owner approved this design for the current milestone. The 24 × 7 grid measures **309 × 88 points**. Each square measures 10 × 10 points with a 2-point corner radius. Horizontal and vertical gaps are both 3 points.
+
+The final audit verified uniform squares in six offscreen SwiftUI renders across three frame sizes. Squares measured 10 × 10 pixels at 1× and 20 × 20 pixels at 2×. The full stack had balanced vertical padding, with no clipping or overflow in the tested frames.
+
+**Temporarily accepted limitation.** Custom padding centres a 310 × 134 point stack including one trailing point. This keeps the 309-point header and grid on whole-point origins in the tested even-width frames. The right margin is 1 point wider than the left, placing the grid 0.5 points left of mathematical centre. The owner accepts this offset for now to preserve consistent whole-pixel rendering.
+
+### Pre-release visual quality assurance
+
+Before App Store release, evaluate alternative whole-point square sizes and grid geometry across supported devices. For each candidate, verify equal outer margins mathematically in physical pixels. The frame width minus the grid width must be nonnegative and even for equal whole-pixel margins. With 24 columns and 23 gaps of 3 points, the width is `24 × square side + 69` points. This is odd for every whole-point side, so changing square size alone cannot solve centring in an even-width frame at 1×.
+
+Confirm each proposed layout in renders and on supported devices. Preserve identical square dimensions, uniform gaps, consistent pixel alignment, balanced outer padding and all existing calendar date-handling logic. No geometry change is approved by this future task.
+
+### Typography and data availability
+
+The 15-point semibold title and 12-point month labels can scale down in compact layouts. The annual count retains its 19-point bold monospaced digits and trailing alignment. With a prior-year grid but no current total the header says “Unavailable”. Without a snapshot it shows a loading message, a prompt to open GitTracker or a temporary availability message. Only a known total can display zero. The annual figure is independent of the visible counts.
 
 ## 11. Error Handling
 
@@ -222,7 +240,7 @@ The following are outside the immediate completion scope unless approved:
 ## 14. Outstanding Design Decisions
 
 - Minimum required GitHub token permissions.
-- Requested refresh cadence and retry policy within WidgetKit timelines.
+- Evaluate refresh reliability across longer periods under WidgetKit scheduling.
 - Distribution and code-signing approach.
 
 ## 15. Verification Status
@@ -231,8 +249,10 @@ This document is based on the supplied source files and historical project docum
 
 The 25 December 2026 macOS Debug build verified both signatures, extension embedding and compiled target membership. Both signed bundles enable sandboxing and declare `group.com.zachchase.GitTracker`. The app has client and server network entitlements. The widget originally had neither permission.
 
-On 26 December, Phase 2B enabled outgoing connections for the widget. Its signed Debug sandbox now has client access only. The owner observed shared token retrieval before this change. Independent desktop requests remain unverified.
+On 26 December, Phase 2B enabled outgoing connections for the widget. Its signed Debug sandbox now has client access only. The owner observed shared token retrieval before this change. Independent desktop requests were pending at that stage.
 
 Debug builds log HTTP status on rejected responses. The widget logs numeric URL errors, fixed decoding or generic failures and a completion marker after a successful timeline fetch. HTTP rejection also produces URL error -1011. Snapshot status and cached totals cannot establish a successful request.
 
-The owner subsequently confirmed Phase 2B API Success in a fresh widget timeline and desktop visibility after quitting. The live calendar build passed signed Debug checks and offline tests. Live calendar accuracy, autonomous desktop fetching, restart and disconnect remain pending.
+The owner subsequently confirmed Phase 2B API Success in a fresh widget timeline and desktop visibility after quitting. The live calendar build passed signed Debug checks and offline tests. Exhaustive calendar accuracy, restart and disconnect remain pending.
+
+On 26 December 2026 the owner demonstrated autonomous desktop refresh following a qualifying contribution. The successful API observations were 508 at 20:23:42 and 509 at 20:55:43. No manual refresh was needed. The 32 minutes and 1 second between observations may include intermediate refreshes and does not establish the actual cadence or contribution propagation latency. The 15-minute request is unchanged.

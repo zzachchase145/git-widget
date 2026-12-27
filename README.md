@@ -10,7 +10,7 @@ GitTracker aims to bring your GitHub contribution activity directly to your desk
 
 GitTracker is not yet ready for public installation or production use.
 
-The year-to-date total and rolling calendar are implemented and tested with synthetic data. The owner observed live daily data consistent with GitHub. Exact date agreement and independent refresh still need verification.
+The year-to-date total and rolling calendar are implemented and tested with synthetic data. The owner observed live daily data consistent with GitHub. The owner also confirmed an automatic desktop update after a new GitHub contribution. Exhaustive date checks remain open.
 
 ## Initial release goals
 
@@ -25,7 +25,7 @@ The year-to-date total and rolling calendar are implemented and tested with synt
 
 ## Independent widget operation
 
-This is a confirmed requirement awaiting runtime verification. Once you connect in GitTracker, you should be able to quit the app completely with **Command + Q**. After a Mac restart and login, the widget should resume updating without you reopening GitTracker.
+The desktop widget has demonstrated autonomous refresh. Updating after a Mac restart and login without reopening GitTracker still needs verification.
 
 The widget must read your token from the shared Keychain and fetch contributions directly from GitHub. GitTracker requests another timeline after 15 minutes, or later during a rate limit. WidgetKit decides when to refresh. New contributions may take longer than 30 minutes to appear. The design excludes background daemons, persistent helper processes and external backends.
 
