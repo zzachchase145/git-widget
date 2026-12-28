@@ -2,11 +2,24 @@
 
 ## Overview
 
-GitTracker contains a native macOS application, a WidgetKit extension, shared authentication and contribution-fetching functionality, and project documentation.
+GitTracker uses one repository, one Xcode project and two shared multiplatform targets for macOS and iPhone. Keep business logic and reusable SwiftUI views shared, with minimal platform-specific code. Authentication uses manual GitHub tokens until a later OAuth decision.
 
 This document describes the currently identified files and their responsibilities.
 
 The project is at `GitTracker/GitTracker.xcodeproj`. Its two shared schemes are in `xcshareddata/xcschemes/` inside the project.
+
+## Development and deployment responsibilities
+
+The owner manages device connections, authorisation, signing and deployment through Xcode. Codex handles implementation, code verification, testing and documentation. Account, certificate and provisioning operations remain owner-controlled and require explicit approval.
+
+## iOS target configuration and authentication
+
+Both targets support iphoneos and iphonesimulator with a 17.0 minimum in Debug and Release. Existing schemes, target dependency and embed phase remain. The widget has iOS-specific framework search paths at runtime. Mac sandbox, network and extension AppIcon settings use macOS SDK conditions.
+
+- GitTracker/GitTracker-iOS-Info.plist supplements the generated app plist on iOS. GitTracker/GitTrackerWidget/Info.plist supplies the extension point and shared group template. Its group key is ignored on macOS.
+- KeychainHelper.swift uses SecTask on macOS and validates the expanded group on iOS. Its common query scopes all four Security operations. Tests/KeychainGroupTests.swift is a standalone configuration test outside both targets.
+- GitHubAuth.swift remains app-only. GitHubContributions.swift, KeychainHelper.swift and GitTrackerWidget.swift retain their existing membership. PhoneContent.swift provides the iOS-only layout used by SignInView and WelcomeView. ThemesView is shared.
+- GitTrackerWidget.swift defines ContributionGridLayout, the shared calendar and an iOS Debug-only synthetic grid preview. Tests/WidgetLayoutTests.swift checks desktop constants and phone sizing without running the timeline provider.
 
 ## Root-Level Files
 
@@ -68,7 +81,7 @@ Responsibilities:
 
 ### WelcomeView.swift
 
-Authenticated application interface.
+Authenticated application interface. Its NavigationStack displays the transparent ContributionLogo vector from the app asset catalogue above the welcome heading and opens ThemesView from the Themes button above Disconnect.
 
 Responsibilities:
 
@@ -77,6 +90,10 @@ Responsibilities:
 - Account disconnection.
 - Removing the stored authentication token.
 - Displaying disconnection errors.
+
+### ThemesView.swift
+
+App-only SwiftUI destination with centred “Coming Soon” text. The enclosing NavigationStack provides Back in the same window.
 
 ### GitTracker.entitlements
 
@@ -109,7 +126,7 @@ Primary functions:
 - loadToken()
 - deleteToken()
 
-Resolves the signed sharing group independently in each process and scopes all operations to the data protection Keychain. The owner observed shared retrieval in Debug. The owner later demonstrated an autonomous desktop update. Deletion still needs verification.
+Resolves the configured sharing group independently in each process and scopes all operations to the data protection Keychain. The owner observed shared retrieval in macOS Debug. The owner later demonstrated an autonomous desktop update. Deletion still needs verification.
 
 ### GitHubContributions.swift
 
@@ -204,10 +221,10 @@ The following files are intended to support functionality across the application
 ## Xcode configuration observed during recovery
 
 - The app sources and app entitlements are in `GitTracker/GitTracker/`. The widget sources and Info.plist are in `GitTracker/GitTrackerWidget/`. Its entitlements are at `GitTracker/GitTrackerWidgetExtension.entitlements`.
-- Each source directory has an asset catalogue with no populated app icon identified. No third-party packages or automated test targets were found.
+- The main app uses Assets.xcassets/AppIcon.appiconset. The extension uses its own AppIcon set with identical macOS artwork. No third-party packages or automated test targets were found.
 - The Debug build plan makes GitTracker depend on GitTrackerWidgetExtension and schedules a copy to `GitTracker.app/Contents/PlugIns/GitTrackerWidgetExtension.appex`. The signed Debug build confirmed the extension and its executable at that destination. The extension registers the medium widget through its bundle and WidgetKit extension point.
 - The successful Debug build’s Swift file lists confirm both helpers and GitTrackerWidget.swift belong to both targets. The app alone includes GitTrackerApp.swift, GitHubAuth.swift, SignInView.swift and WelcomeView.swift. The extension alone includes GitTrackerWidgetBundle.swift. Both plan generated asset symbols.
-- Both targets specify macOS 27.0, Swift 5 language mode, sandboxing and automatic signing with the same team. The app also lists iOS and visionOS platforms. The extension targets macOS only. Cross-platform compatibility is unverified. The widget's pre-macOS 14 fallback is unreachable at the current minimum.
+- Both targets specify macOS 27.0, Swift 5 language mode, sandboxing and automatic signing with the same team. The app also lists iOS and visionOS platforms. The extension now targets macOS and iOS. Signed phone operation remains unverified. The widget's pre-macOS 14 fallback is unreachable at the current minimum.
 
 ## Reproducing the macOS Debug build
 
@@ -233,3 +250,17 @@ and "$testdir/tests"
 ```
 
 ContributionRefresh in GitHubContributions.swift calculates reload dates and checks GitHub response limits for both targets. GitTrackerWidget.swift applies the policy and displays the annual total and grid without exposing internal timestamps. SignInView.swift and WelcomeView.swift request targeted WidgetCenter reloads on successful credential changes. The offline harness above also covers scheduling, cooldowns, cache timestamps, session changes and year rollover.
+
+## Application icon
+
+Artwork/GitTracker.svg is the editable vector master. Artwork/export-icons.swift reads its solid, axis-aligned SVG rectangles with numeric coordinates, explicit corner radii and six-digit hex fills. Keep edits within that subset. The exporter reads the filenames, point sizes and scales in GitTracker/GitTracker/Assets.xcassets/AppIcon.appiconset/Contents.json and writes opaque sRGB PNGs. It is a manual development tool outside both targets.
+
+Regenerate from the repository root in fish with the local Xcode toolchain.
+
+```fish
+env DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcrun --sdk macosx swift Artwork/export-icons.swift
+```
+
+Use the normal in-place build checks in AGENTS.md after changing the artwork.
+
+The widget extension selects AppIcon for macOS only in Debug and Release. GitTracker/GitTrackerWidget/Assets.xcassets/AppIcon.appiconset contains copies of the ten macOS PNGs. The exporter only writes the app catalogue. After any approved artwork update, copy the matching macOS files to the extension and compare them before building. Keep iOS assets in the app catalogue.

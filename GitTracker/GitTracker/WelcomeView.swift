@@ -25,8 +25,25 @@ struct WelcomeView: View {
     
     // WELCOME SCREEN
     var body: some View {
+        NavigationStack {
+            welcomeContent
+                #if os(iOS)
+                .phoneContent()
+                #endif
+        }
+        #if os(macOS)
+        .frame(minWidth: 320, minHeight: 360)
+        #endif
+    }
+
+    private var welcomeContent: some View {
         VStack(spacing: 20) {
-            
+            Image("ContributionLogo")
+                .resizable()
+                .scaledToFit()
+                .frame(width: 88, height: 88)
+                .accessibilityHidden(true)
+
             // WELCOME TITLE
             Text("Welcome to GitTracker")
                 .font(.title2)
@@ -39,6 +56,11 @@ struct WelcomeView: View {
             Text("Total Contributions: \(totalContributions.map(String.init) ?? "—")")
                 .font(.headline)
             
+            NavigationLink("Themes") {
+                ThemesView()
+            }
+            .buttonStyle(.bordered)
+
             // DISCONNECT BUTTON
             Button("Disconnect") {
                 
@@ -57,7 +79,13 @@ struct WelcomeView: View {
             }
             
             // DISCONNECT FEEDBACK
+            #if os(iOS)
+            if !disconnectMessage.isEmpty {
+                Text(disconnectMessage)
+            }
+            #else
             Text(disconnectMessage)
+            #endif
             
         }
         .padding()

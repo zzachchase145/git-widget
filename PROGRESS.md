@@ -5,10 +5,41 @@
 - Development started: 15 September 2026.
 - Development paused: October 2026.
 - Development resumed: 25 December 2026.
-- Current phase: Repository recovery and MVP completion.
+- Current phase: Complete iOS Simulator verification and prepare owner-managed physical iPhone testing.
 - Development approach: AI-assisted implementation.
 
 GitTracker remains an unfinished development project and is not yet ready for public distribution.
+
+### iPhone port — 27 December 2026 review checkpoint
+
+- [x] Owner approved two shared targets and an initial iOS 17 minimum. Both targets retain macOS 27.0.
+- [x] Configure the existing widget and app for iOS. Implement iOS group resolution without changing the manual sign-in flow, shared query or macOS signed-group selection.
+- [x] Build unsigned Simulator Debug and generic iPhoneOS Release products with real sources. Verify one embedded widget in each, matching iOS minimum and matching group templates. Both unsigned builds lacked a signing prefix and cannot authenticate. Group validation rejected 12 invalid cases. Both Mac source sets type-checked and the offline suite passed.
+- [x] Implement shared iPhone sign-in and welcome layouts, native Themes navigation and responsive medium-widget sizing after owner approval. Rebuilt unsigned Simulator Debug and iPhoneOS Release with one extension each.
+- [x] Offline layout checks passed for 12,342 size and scale combinations. The Mac calendar fixture matched its original PNG byte for byte. Shared SwiftUI renders used synthetic data on macOS.
+
+### Owner-confirmed Simulator observations — 27 December 2026
+
+The owner built and launched GitTracker from Xcode on the iPhone 18 Pro Max Simulator running iOS 27.3. The approved green T appeared on the Home Screen and in the iOS Widget Gallery. The medium widget rendered the rolling 24-week calendar correctly on initial inspection and showed **510** for the year. The connected app displayed the standalone logo, familiar macOS styling, Themes and Disconnect. The owner liked the initial design as a foundation for polish. System light appearance rendered successfully on this configuration.
+
+The app initially showed “Connected to GitHub” with a dash for the total, then displayed **510**, matching the widget. Agreement between the displays does not establish the data source, a fresh API response or exhaustive calendar accuracy.
+
+### Shared contribution-loading defect
+
+**Open pre-release bug affecting macOS and iOS.** The owner saw “Connected to GitHub” alongside a dash instead of the annual total on both platforms. Refreshing or reopening can restore the number. On iOS the widget already showed 510 while the app showed a dash. The app later showed 510.
+
+Possible causes include lifecycle and first-fetch timing, authentication initialisation, asynchronous state updates, API failure and retry handling, and cache availability. None has been confirmed.
+
+Acceptance requires automatic loading without reopening or manually refreshing, an explicit loading state, and a meaningful failure message with a retry path. Distinguish authentication from data availability and a genuine zero from missing data. Prefer a shared fix and verify it on both platforms. No fix was implemented during this review.
+
+### Outstanding verification
+
+- [ ] Exercise Themes and native Back, manual token entry, Disconnect and reconnect, and authentication persistence after closing and reopening the app.
+- [ ] Confirm live GitHub API fetching, autonomous iOS widget refresh with the app closed, cache retention during network failures and recovery.
+- [ ] Check light and dark appearances across screens and widgets, including smaller iPhones, large text, safe areas and keyboard interaction. Only initial light rendering was observed.
+- [ ] Run on the minimum iOS 17 runtime. The iOS 27.3 observation covers one Simulator configuration.
+- [ ] Deploy to the owner’s physical iPhone. Check both signed groups against the expanded plists, shared Keychain access, independent sign-in and persistence after reboot.
+- [ ] Complete signed macOS regression testing at the established build path, including both registration queries, signatures, app and desktop widget behaviour.
 
 ## 1. Previously Completed and Tested
 
@@ -168,6 +199,25 @@ Historical inspection findings at the time of the audit. See the development log
 
 ## 5. Prioritised Development Roadmap
 
+### Product priorities in delivery order
+
+1. Complete iOS Simulator verification.
+2. Deploy and test on the owner’s physical iPhone through Xcode.
+3. Complete signed macOS regression verification.
+4. Resolve shared functional bugs, including the [initial contribution-loading defect](#shared-contribution-loading-defect).
+5. Implement three free themes — System, Light and Dark. Themes currently displays “Coming Soon”.
+6. Investigate secure cross-platform OAuth. Keep manual GitHub token authentication until that milestone and a separate implementation decision.
+7. Complete interface polish and accessibility improvements.
+8. Resolve the [macOS Widget Gallery icon](#widget-gallery-icon-release-check).
+9. Establish standalone Release packaging and test installation and updates, including the M1 MacBook.
+10. Complete security, reliability and App Store compliance reviews.
+11. Publish GitTracker for free.
+12. Explore paid themes and optional in-app advertising after launch.
+
+**Widgets must remain permanently ad-free.**
+
+The phase checklists below track completed work and remaining tasks across these priorities.
+
 ### Phase 0 — Security and repository recovery
 
 - [x] Remove obsolete OAuth configuration from the working tree and inspect for PKCE remnants.
@@ -239,8 +289,12 @@ Allow for WidgetKit scheduling. If no fresh timeline or changed data can be obse
 - [ ] Remove unnecessary debug logging.
 - [ ] Review code readability.
 - [ ] Finalise widget wording.
+- [x] Add the standalone transparent green T grid to the connected welcome screen and a native Themes link above Disconnect. The new page contains only centred “Coming Soon” text.
+- [ ] Review the signed macOS build visually. Check the transparent logo, open Themes, use Back and confirm the connected screen still shows the contribution total. The app sources compiled and linked and offline tests passed. Live navigation and the signed Xcode build remain unverified for this change.
 - [ ] Finalise application interface.
-- [ ] Create application icon.
+- [x] Create and integrate the application icon.
+- [x] Owner confirmed the approved green T in the Dock and application launcher.
+- [ ] **Required before public App Store release** — Resolve the placeholder and verify the approved green T beside GitTracker in macOS Edit Widgets on an installed release candidate. Record the build, macOS version, install or upgrade path and visual result. [Deferred investigation and Release test plan](#widget-gallery-icon-release-check).
 - [ ] Add token generation instructions.
 - [ ] Finalise README.md.
 
@@ -251,19 +305,20 @@ Allow for WidgetKit scheduling. If no fresh timeline or changed data can be obse
 - [ ] Complete security review.
 - [ ] Complete functional testing.
 - [ ] Complete calendar regression testing.
-- [ ] Test installation on a supported macOS environment.
+- [ ] Document and repeat the Release archive and export workflow.
+- [ ] Test standalone installation and updates on the M1 MacBook, including the Widget Gallery release check.
+- [ ] Develop and polish the iPhone version.
+- [ ] Complete reliability and App Store compliance checks.
 - [ ] Determine code-signing and distribution requirements.
-- [ ] Create the initial public release.
+- [ ] Publish the core application for free.
 
 ## 6. Future Considerations
 
 Not required for the initial release:
 
-- [ ] iOS compatibility.
-- [ ] Additional colour schemes.
+- [ ] Additional colour schemes beyond System, Light and Dark.
 - [ ] Transparent-style appearance where supported.
 - [ ] Additional widget sizes.
-- [ ] Reconsider OAuth authentication.
 - [ ] Additional contribution statistics.
 
 ## 7. Development Log
@@ -365,3 +420,43 @@ After owner review, restored 10-point squares and removed the extra bottom inset
 ### 27 December 2026 — Medium widget approved for this milestone
 
 The owner approved the 309 × 88 point calendar with 10 × 10 point squares, 3-point gaps on both axes and 2-point corners. The final audit confirmed uniform rendering at 1× and 2×, balanced vertical padding and no clipping or overflow in the tested frames. The owner temporarily accepts 1 point more padding on the right, leaving the grid 0.5 points left of centre to preserve whole-pixel rendering. Phase 6 tracks the App Store visual review.
+
+### 27 December 2026 — GitTracker app icon
+
+Created a deterministic SVG master and Swift exporter. Verified exact geometry and colours, repeatable PNG exports, all ten compiled macOS icon renditions, signed Debug app and embedded widget, and one widget registration. Inspected macOS workspace previews of the built app at 16–256 pixels. The owner later confirmed the Dock icon. At that stage the default iOS artwork had not yet been tested. The later Simulator observations are recorded above.
+
+### 27 December 2026 — Dock icon investigation
+
+The owner approved the icon and confirmed the launcher shows it. The Dock showed the previous placeholder. The running Xcode app, compiled catalogue and macOS running-app icon all resolved to the current build and artwork. No pinned or recent GitTracker path was found. Refreshed the app directory timestamp and notified NSWorkspace. PlugInKit then returned no matches. Restored the same signed embedded extension and verified one registration. The owner subsequently confirmed the visible Dock tile. Avoid repeating the timestamp change as routine maintenance.
+
+### 27 December 2026 — Widget Gallery icon
+
+The owner verified the green T in both the Dock and launcher, then reported a white placeholder in Edit Widgets. The registered extension had the correct parent but no icon resources or primary icon setting. Enabled its existing AppIcon set using the approved macOS files. The signed Debug build passed with one registered widget, identical app and extension Assets.car files and unchanged app icon resources. The extension now resolves its own green T. The exact gallery lookup and cache behaviour remain unconfirmed. The owner confirmed that the white gallery placeholder persisted after the extension change and again after a full macOS restart.
+
+#### Widget Gallery icon release check
+
+**Investigation temporarily deferred. Resolution required before public release.** The owner confirmed the approved green T in the Dock and launcher. The unresolved icon is beside GitTracker in Edit Widgets, separate from the calendar preview. The exact root cause and production distribution impact remain unconfirmed. Keep the release checklist open until the owner verifies the actual gallery row.
+
+| Surface | Owner observation |
+|---|---|
+| macOS Dock | Approved green T |
+| macOS application launcher | Approved green T |
+| macOS Widget Gallery | White placeholder |
+| iOS Home Screen (Simulator) | Approved green T |
+| iOS Widget Gallery (Simulator) | Approved green T |
+
+This comparison strengthens the possibility of a macOS-specific issue. The cause and production impact remain unconfirmed. Investigation stays deferred and resolution remains mandatory before public release.
+
+**Evidence.** All eleven opaque app PNGs reproduced deterministically. The ten macOS extension PNGs matched the app files byte for byte. The Debug build embedded the extension and passed strict signature checks during implementation. Both compiled plists specified AppIcon for CFBundleIconFile and CFBundleIconName. Both bundles resolved to the T through NSWorkspace. The four shared ICNS representations matched, and fourteen native app controls used the same four representation types as the GitTracker app.
+
+**Controlled installation and rollback — 27 December 2026 (UTC).** A full macOS restart did not clear the placeholder. Earlier restricted-session trust and registration checks were inconclusive. The owner’s normal terminal verified both signatures and exactly one widget under the expected parent. At 21:35 the helper moved the single signed Debug bundle from Xcode DerivedData to `/Applications/GitTracker.app`. It confirmed the installed parent and sole widget twice. The owner still saw the white placeholder. Changing location alone did not resolve the defect on this Mac.
+
+The first rollback attempt stopped before moving the app. At 21:49 the helper returned the same bundle to its original DerivedData location and verified that the Applications path was absent. The app and extension signatures remained valid, and the inode and bundle tree SHA-256 matched the pre-install baseline. The helper confirmed the original parent and exactly one widget registration twice. **Rollback succeeded. The gallery defect remains open.**
+
+The full local record, including the original path, digest and terminal results, remains in `ai-reports/2026-12-27T212702Z-active-gallery-install-preflight.md` alongside the earlier investigation reports.
+
+**Next investigation — standalone Release on the M1 MacBook.** The tested arm64 Debug build required macOS 27.0 or later. Both embedded profiles listed only the development Mac and expire on 1 January 2027 UTC. Use a Release export eligible for the M1 MacBook. Check signing and OS compatibility before testing.
+
+1. Record the archive and export details, app version and build, and exact macOS version and build on each Mac. Identify stable and prerelease systems separately. The original test environment was recorded as macOS 27.3.1 (26C91).
+2. Test a fresh standalone install and an update. For each, verify both signatures, one registered widget and the correct installed parent. Launch the app and capture the icon beside GitTracker in Edit Widgets. Compare with the Dock and launcher.
+3. Where possible, compare the same export across OS versions. Treat prerelease results separately and confirm behaviour on supported stable macOS before closing the issue. Record any remaining differences in hardware, installation history and OS before attributing a cause.

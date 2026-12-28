@@ -81,6 +81,31 @@ struct SimpleEntry: TimelineEntry {
     let state: State
 }
 
+struct ContributionGridLayout {
+    private(set) var side: CGFloat = 10
+    private(set) var gap: CGFloat = 3
+    let compact: Bool
+    var width: CGFloat { 24 * side + 23 * gap }
+    var headerHeight: CGFloat { compact ? 20 : 24 }
+    var labelHeight: CGFloat { compact ? 12 : 14 }
+    var spacing: CGFloat { compact ? 3 : 4 }
+    var textHeight: CGFloat { headerHeight + labelHeight + 2 * spacing }
+
+    static let desktop = ContributionGridLayout(compact: false)
+
+    static func fitting(_ size: CGSize, scale: CGFloat) -> ContributionGridLayout {
+        // WidgetKit already removed system margins. Reserve the header, labels and two gaps.
+        var layout = ContributionGridLayout(compact: size.height < 120 || size.width < 270)
+        let height = max(0, size.height - layout.textHeight)
+        // Start with the approved spacing ratio, then snap both dimensions to pixels.
+        let ratio = min(size.width / desktop.width, height / (7 * desktop.side + 6 * desktop.gap))
+        layout.gap = (desktop.gap * ratio * scale).rounded(.down) / scale
+        let side = min((size.width - 23 * layout.gap) / 24, (height - 6 * layout.gap) / 7)
+        layout.side = (side * scale).rounded(.down) / scale
+        return layout
+    }
+}
+
 // WIDGET ENTRY VIEW
 // --------------------------------------
 struct GitTrackerWidgetEntryView : View {
@@ -134,36 +159,22 @@ struct GitTrackerWidgetEntryView : View {
     }
     
     
-    private let side: CGFloat = 10
-    private let gap: CGFloat = 3
+    #if os(iOS)
+    @Environment(\.displayScale) private var displayScale
+    #endif
 
     var body: some View {
         if let snapshot = entry.snapshot {
-            VStack(spacing: 4) {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text("This Year's Contributions")
-                        .font(.system(size: 15, weight: .semibold))
-                    Spacer(minLength: 0)
-                    if let total = snapshot.annualTotal(in: window) {
-                        Text(total, format: .number)
-                            .font(.system(size: 19, weight: .bold))
-                            .monospacedDigit()
-                            .layoutPriority(1)
-                    } else {
-                        Text("Unavailable").font(.caption)
-                    }
-                }
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .frame(width: 309, height: 24)
-
-                monthLabels
-                calendarGrid(snapshot)
+            #if os(iOS)
+            GeometryReader { bounds in
+                calendar(snapshot, layout: .fitting(bounds.size, scale: displayScale))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .fixedSize()
-            // Center the 309-point grid on a whole-point origin in even-width widgets.
-            .padding(.trailing, 1)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            #else
+            calendar(snapshot, layout: .desktop)
+                .padding(.trailing, 1)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            #endif
         } else {
             VStack(spacing: 6) {
                 Text("This Year's Contributions")
@@ -184,8 +195,35 @@ struct GitTrackerWidgetEntryView : View {
         }
     }
 
-    private var monthLabels: some View {
-        HStack(spacing: gap) {
+    private func calendar(_ snapshot: ContributionSnapshot, layout: ContributionGridLayout) -> some View {
+        VStack(spacing: layout.spacing) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text("This Year's Contributions")
+                    .font(.system(size: layout.compact ? 13 : 15, weight: .semibold))
+                Spacer(minLength: 0)
+                if let total = snapshot.annualTotal(in: window) {
+                    Text(total, format: .number)
+                        .font(.system(size: layout.compact ? 16 : 19, weight: .bold))
+                        .monospacedDigit()
+                        .layoutPriority(1)
+                } else {
+                    Text("Unavailable").font(.caption)
+                }
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .frame(width: layout.width, height: layout.headerHeight)
+
+            monthLabels(layout)
+            calendarGrid(snapshot, layout: layout)
+        }
+        .fixedSize()
+    }
+
+    private func monthLabels(_ layout: ContributionGridLayout) -> some View {
+        let side = layout.side
+        let gap = layout.gap
+        return HStack(spacing: gap) {
             ForEach(0..<24, id: \.self) { column in
                 let normalLabel = monthLabel(for: column)
                 let label = if column == 0,
@@ -197,10 +235,10 @@ struct GitTrackerWidgetEntryView : View {
                 }
 
                 Color.clear
-                    .frame(width: side, height: 14)
+                    .frame(width: side, height: layout.labelHeight)
                     .overlay(alignment: .leading) {
                         Text(label)
-                            .font(.system(size: 12))
+                            .font(.system(size: layout.compact ? 10 : 12))
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
                             .frame(width: 2 * side + gap, alignment: .leading)
@@ -209,14 +247,16 @@ struct GitTrackerWidgetEntryView : View {
         }
     }
 
-    private func calendarGrid(_ snapshot: ContributionSnapshot) -> some View {
-        VStack(alignment: .leading, spacing: gap) {
+    private func calendarGrid(_ snapshot: ContributionSnapshot, layout: ContributionGridLayout) -> some View {
+        let side = layout.side
+        let gap = layout.gap
+        return VStack(alignment: .leading, spacing: gap) {
             ForEach(0..<7, id: \.self) { row in
                 HStack(spacing: gap) {
                     ForEach(0..<24, id: \.self) { column in
                         if column != 23 || row <= window.currentRow {
                             let day = snapshot.day(row: row, column: column, in: window)
-                            let square = RoundedRectangle(cornerRadius: 2)
+                            let square = RoundedRectangle(cornerRadius: side / 5)
                             Group {
                                 if let level = day?.contributionLevel {
                                     square.fill((level == .none ? Color.gray : Color.green).opacity(level.opacity))
@@ -228,6 +268,9 @@ struct GitTrackerWidgetEntryView : View {
                         }
                     }
                 }
+                #if os(iOS)
+                .frame(width: layout.width, alignment: .leading)
+                #endif
             }
         }
     }
@@ -260,7 +303,9 @@ struct GitTrackerWidget: Widget {
         
         // SUPPORTED WIDGET SIZES
         .supportedFamilies([.systemMedium])
+        #if os(macOS)
         .contentMarginsDisabled()
+        #endif
     }
 }
 
@@ -271,3 +316,33 @@ struct GitTrackerWidget: Widget {
 } timeline: {
     SimpleEntry(date: .now, snapshot: nil, state: .loading)
 }
+
+#if os(iOS) && DEBUG
+#Preview("Contribution grid", as: .systemMedium) {
+    GitTrackerWidget()
+} timeline: {
+    SimpleEntry.previewGrid
+}
+
+private extension SimpleEntry {
+    static var previewGrid: SimpleEntry {
+        let date = Date.now
+        let window = ContributionWindow(date: date)
+        let levels = ContributionLevel.allCases
+        var days: [String: ContributionDay] = [:]
+        for column in 0..<24 {
+            for row in 0..<7 {
+                let day = window.dateForSquare(row: row, column: column)
+                guard day <= window.today else { continue }
+                let key = window.key(day)
+                let index = (column * 3 + row * 2) % levels.count
+                days[key] = ContributionDay(date: key, contributionCount: index,
+                                            contributionLevel: levels[index])
+            }
+        }
+        let snapshot = ContributionSnapshot(fetchedAt: date, sessionID: nil,
+                                            year: window.year, total: 426, days: days)
+        return SimpleEntry(date: date, snapshot: snapshot, state: .connected)
+    }
+}
+#endif

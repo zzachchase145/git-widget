@@ -9,9 +9,22 @@ import Foundation
 import Security
 
 struct KeychainHelper {
-    // Use the prefix actually signed into this process. Never fall back to an
-    // unrestricted search or deletion if the entitlement is missing or ambiguous.
-    private static let tokenQuery: [String: Any]? = {
+    // Every operation must specify the shared group, including deletion.
+    // iOS expands AppIdentifierPrefix in each bundle. Security enforces membership.
+    static func configuredGroup(_ value: String?) -> String? {
+        let suffix = ".com.zachchase.GitTracker.SharedKeychain"
+        guard let value, value.hasSuffix(suffix) else { return nil }
+        let prefix = value.dropLast(suffix.count)
+        guard prefix.wholeMatch(of: #/[A-Z0-9]{10}/#) != nil else { return nil }
+        return value
+    }
+
+    private static func sharedGroup() -> String? {
+        #if os(iOS)
+        return configuredGroup(
+            Bundle.main.infoDictionary?["GitTrackerKeychainGroup"] as? String
+        )
+        #elseif os(macOS)
         guard let task = SecTaskCreateFromSelf(nil),
               let groups = SecTaskCopyValueForEntitlement(
                 task, "keychain-access-groups" as CFString, nil
@@ -29,7 +42,14 @@ struct KeychainHelper {
             #endif
             return nil
         }
+        return group
+        #else
+        return nil
+        #endif
+    }
 
+    private static let tokenQuery: [String: Any]? = {
+        guard let group = sharedGroup() else { return nil }
         return [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: "GitTracker",

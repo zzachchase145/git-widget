@@ -28,7 +28,15 @@ struct SignInView: View {
             
             SecureField("Paste your GitHub token", text: $githubToken)
                 .textFieldStyle(.roundedBorder)
+                #if os(iOS)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .multilineTextAlignment(.leading)
+                .submitLabel(.done)
+                .frame(minHeight: 44)
+                #else
                 .frame(width: 300)
+                #endif
             
             // CONNECT BUTTON
             Button("Connect") {
@@ -62,9 +70,18 @@ struct SignInView: View {
                 }
             }
             // AUTHENTICATION FEEDBACK
+            #if os(iOS)
+            if !authMessage.isEmpty {
+                Text(authMessage)
+            }
+            #else
             Text(authMessage)
+            #endif
         }
         .padding()
+        #if os(iOS)
+        .phoneContent()
+        #endif
     }
 }
 

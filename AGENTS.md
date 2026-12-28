@@ -1,4 +1,4 @@
-# GitTracker — Agent Instructions
+# qGitTracker — Agent Instructions
 
 ## Project Overview
 

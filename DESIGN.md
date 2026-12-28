@@ -2,9 +2,9 @@
 
 ## 1. Overview
 
-GitTracker is a native macOS application and desktop widget designed to display GitHub contribution activity.
+GitTracker is a native macOS and iPhone application with a shared WidgetKit extension for GitHub contribution activity.
 
-The initial release should provide a simple, reliable and secure way to view GitHub contributions directly from the macOS desktop.
+The initial release should provide a simple, reliable and secure way to view GitHub contributions on the macOS desktop and iPhone Home Screen.
 
 ## 2. Technology Stack
 
@@ -32,6 +32,30 @@ The initial release should provide a simple, reliable and secure way to view Git
 ## 4. Application Architecture
 
 GitTracker consists of two primary components.
+
+### Multiplatform architecture — initial Simulator review complete
+
+The existing SwiftUI app and embedded WidgetKit extension target macOS 27 and iOS 17. Both use the same manual token flow, contribution calculations, session cache and timeline provider. Unsigned Simulator Debug and iPhoneOS Release builds succeeded. Signed device operation and iOS 17 runtime compatibility are pending.
+
+Each device needs its own sign-in. Both iOS processes read the public GitTrackerKeychainGroup value from their own built Info.plist. Xcode must expand the App Identifier Prefix to match the signed access group. A missing, unresolved or malformed value prevents any Keychain operation. The OS enforces membership. The token remains device-only in the Keychain. Shared defaults hold contribution data and refresh/session metadata only.
+
+The iPhone sign-in and connected screens share a centred scrollable layout that follows the safe area and keyboard. The existing NavigationStack opens the same ThemesView. The manual authentication actions, device-only storage and themes placeholder are unchanged.
+
+The medium widget shares the header, month labels, 24-week grid, intensity colours and independent year-to-date total. On iOS it measures the content area inside WidgetKit margins. When height is below 120 points or width below 270, smaller text and spacing leave more room for the grid. The square size fits both dimensions after reserving the header, labels and gaps. Side and gap are rounded down to display pixels. The Mac retains the fixed approved geometry, disabled margins and one-point trailing correction. WidgetKit controls actual refresh timing.
+
+### Initial Simulator review and proposed polish
+
+The owner liked the connected design in system light appearance on the iPhone 18 Pro Max Simulator (iOS 27.3). This observation covers one screen size and appearance. The current Themes page is a placeholder.
+
+For later owner review, preserve the current visual identity while considering a slightly larger standalone iPhone logo, clearer typography and hierarchy, a more prominent annual total, consistent button widths and styling, a green connection indicator, improved spacing, better adaptation across iPhone sizes and consistent light and dark appearances. These are proposals only.
+
+### Contribution-loading requirements
+
+**Open pre-release bug affecting macOS and iOS.** The owner saw “Connected to GitHub” alongside a dash instead of the annual total on both platforms. Refreshing or reopening can restore the number. On iOS the widget already showed 510 while the app showed a dash. The app later showed 510.
+
+Possible causes include lifecycle and first-fetch timing, authentication initialisation, asynchronous state updates, API failure and retry handling, and cache availability. None has been confirmed.
+
+Acceptance requires automatic loading without reopening or manually refreshing, an explicit loading state, and a meaningful failure message with a retry path. Distinguish authentication from data availability and a genuine zero from missing data. Prefer a shared fix and verify it on both platforms. No fix was implemented during this review.
 
 ### Main Application
 
@@ -64,6 +88,18 @@ WidgetKit timelines must schedule refreshes independently of the app's refresh t
 
 During temporary network failures, the widget must retain and display the connected account's last successful contribution data. Disconnecting in the app must invalidate the widget's authentication, clear that account's cached data and prevent outstanding requests from restoring it.
 
+### App icon
+
+The original GitTracker mark is a green T made from nine #4BD77C cells in a 5 × 5 grid. The other sixteen cells use #303A35 on a solid #171C20 background. On the 1024 × 1024 SVG master, each rounded square measures 104 × 104 pixels with a 20-pixel radius. Gaps are 24 pixels. The grid spans 616 pixels with 204 pixels of padding on every side.
+
+The main app exports square opaque assets without a baked-in outer mask, border, shadow or gradient. macOS supplies the presentation treatment. The catalogue contains ten macOS slots and the default 1024-pixel iOS artwork. Physical iPhone appearance remains unverified. See [Apple’s icon guidelines](https://developer.apple.com/design/human-interface-guidelines/app-icons) and [asset catalogue documentation](https://developer.apple.com/documentation/xcode/configuring-your-app-icon).
+
+#### Widget Gallery icon
+
+The approved green T appears in the Dock and launcher. The white placeholder beside GitTracker in Edit Widgets persisted after adding the extension AppIcon, restarting macOS and moving the same signed Debug bundle into Applications. Rollback preserved the bundle contents, both signatures and one widget registration under the original parent. Keep the approved artwork and current catalogue configuration. Twenty of 22 sampled native WidgetKit extensions omitted both primary icon keys. A separate extension icon requirement remains unconfirmed.
+
+The owner confirmed the approved icon on the iOS 27.3 Simulator Home Screen and in its Widget Gallery. A macOS-specific cause is more plausible but unproven. Investigation remains deferred. [Resolution before public release](PROGRESS.md#widget-gallery-icon-release-check) is mandatory. Revisit the gallery during standalone Release installation and update tests on the M1 MacBook. Compare exact OS builds and distinguish prerelease behaviour from supported stable macOS. Location alone did not explain the result. Historical registration records, persistent metadata and system rendering remain hypotheses. The lookup order, root cause and distribution impact are unknown. Avoid repeating the Dock timestamp refresh, which temporarily removed the sole registration.
+
 ## 5. Authentication
 
 ### Current Approach
@@ -72,7 +108,7 @@ Manual GitHub personal access token entry.
 
 The original OAuth and PKCE approach was explored but abandoned in favour of a simpler authentication implementation.
 
-OAuth and PKCE are excluded from the initial release. The app uses no client secret, callback or environment file. The obsolete shared scheme variable and environment template were removed during recovery.
+Manual token authentication remains in place. A later milestone will investigate secure cross-platform OAuth before any decision to implement it. The app uses no client secret, callback or environment file. The obsolete shared scheme variable and environment template were removed during recovery.
 
 ### Authentication Flow
 
@@ -110,7 +146,7 @@ KeychainHelper provides:
 
 ### Phase 2A — Owner confirmed retrieval in Debug, deletion pending
 
-The app and widget each read their own signed `keychain-access-groups` entitlement using SecTask. The helper requires exactly one group ending in `.com.zachchase.GitTracker.SharedKeychain` and uses the complete signed value. The prefix is neither hardcoded nor inferred from the team ID. Missing or ambiguous configuration prevents any item operation.
+On macOS the app and widget each read their own signed `keychain-access-groups` entitlement using SecTask. The helper requires exactly one group ending in `.com.zachchase.GitTracker.SharedKeychain` and uses the complete signed value. The prefix is neither hardcoded nor inferred from the team ID. Missing or ambiguous configuration prevents any item operation.
 
 One generic-password query supplies the access group, service, account and `kSecUseDataProtectionKeychain = true` for add, duplicate-item update, lookup and deletion. Add and update retain the same device-only accessibility after first unlock. Explicit scoping avoids searching or deleting in unrelated groups. See [Apple TN3137](https://developer.apple.com/documentation/technotes/tn3137-on-mac-keychains).
 
@@ -213,9 +249,12 @@ The widget should distinguish unavailable data from a genuine contribution count
 
 ## 12. Initial Release Scope
 
+GitTracker will launch for free. The [product roadmap](PROGRESS.md#product-priorities-in-delivery-order) tracks platform verification, shared bug fixes, themes, OAuth research, accessibility, gallery resolution, standalone packaging and final reviews.
+
 The initial release should include:
 
 - Manual GitHub token authentication.
+- Three free themes — System, Light and Dark (planned).
 - Secure credential storage.
 - Working application and widget integration.
 - Accurate contribution totals.
@@ -228,12 +267,13 @@ The initial release should include:
 
 ## 13. Future Considerations
 
+After launch, explore paid themes and optional advertising within the application. Neither is committed for launch. **Widgets must always remain ad-free.**
+
 The following are outside the immediate completion scope unless approved:
 
-- OAuth authentication.
-- iOS compatibility.
+- OAuth implementation following a separate decision.
 - Additional widget sizes.
-- Additional colour schemes.
+- Additional colour schemes beyond the three free themes.
 - Advanced contribution analytics.
 - Additional GitHub account support.
 

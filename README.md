@@ -1,8 +1,8 @@
 # GitTracker
 
-A native macOS application and desktop widget for viewing your GitHub contributions.
+A native macOS and iPhone app with a WidgetKit widget for viewing your GitHub contributions.
 
-GitTracker aims to bring your GitHub contribution activity directly to your desktop, providing a simple way to keep track of your development activity without opening GitHub.
+GitTracker aims to bring your GitHub contribution activity to your Mac desktop and iPhone Home Screen, providing a simple way to keep track of your development activity without opening GitHub.
 
 ## Project Status
 
@@ -14,7 +14,7 @@ The year-to-date total and rolling calendar are implemented and tested with synt
 
 ## Initial release goals
 
-- Native macOS desktop widget.
+- Native macOS desktop and iPhone Home Screen widgets.
 - A total above the widget calendar showing GitHub contributions from 1 January of the current year through today.
 - An independent rolling 24-week calendar with rotating month labels, including dates from the previous year when the grid crosses 1 January.
 - Daily contribution intensity colours.
@@ -61,7 +61,7 @@ Public installation instructions will be provided with the initial release.
 
 GitTracker is being developed using Xcode and native Apple frameworks.
 
-The project is currently undergoing implementation recovery, authentication verification and completion of its contribution calendar functionality.
+Initial iOS Simulator rendering has been confirmed. Physical iPhone testing and signed macOS regression checks remain outstanding.
 
 ## Project Documentation
 
@@ -72,12 +72,7 @@ The project is currently undergoing implementation recovery, authentication veri
 
 ## Roadmap
 
-1. Complete authentication and widget integration.
-2. Verify live daily contribution data.
-3. Improve caching and refresh reliability.
-4. Complete application and widget polish.
-5. Perform security and functional testing.
-6. Publish the initial release.
+Complete platform testing, resolve contribution-loading and macOS Widget Gallery issues, add free System, Light and Dark themes, and finish accessibility and release checks. GitTracker will launch for free. Widgets will always be ad-free. See the [development roadmap](PROGRESS.md#product-priorities-in-delivery-order).
 
 ## Security
 
