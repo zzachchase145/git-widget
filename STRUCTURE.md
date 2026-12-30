@@ -21,6 +21,12 @@ Both targets support iphoneos and iphonesimulator with a 17.0 minimum in Debug a
 - GitHubAuth.swift remains app-only. GitHubContributions.swift, KeychainHelper.swift and GitTrackerWidget.swift retain their existing membership. PhoneContent.swift provides the iOS-only layout used by SignInView and WelcomeView. ThemesView is shared.
 - GitTrackerWidget.swift defines ContributionGridLayout, the shared calendar and an iOS Debug-only synthetic grid preview. Tests/WidgetLayoutTests.swift checks desktop constants and phone sizing without running the timeline provider.
 
+### Proposed rendering split — pending approval
+
+Today GitTrackerWidget.swift includes both the timeline provider and the shared SwiftUI calendar. Its populated iOS Debug preview uses synthetic values anchored to the current date. ThemesView has no preview yet.
+
+If approved, place WidgetAppearance.swift (style and ContributionGridLayout) and ContributionWidgetView.swift (shared content) alongside GitTrackerWidget.swift with explicit app and extension membership. Keep WidgetKit configuration in GitTrackerWidget.swift. Add a fixed ThemePreviewSample.swift in the app folder when the catalogue is developed. Check synchronised folder membership and standalone test inputs whenever files move. See the [rendering proposal](DESIGN.md#shared-widget-rendering-proposal).
+
 ## Root-Level Files
 
 ### README.md

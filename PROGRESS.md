@@ -24,6 +24,21 @@ The owner built and launched GitTracker from Xcode on the iPhone 18 Pro Max Simu
 
 The app initially showed “Connected to GitHub” with a dash for the total, then displayed **510**, matching the widget. Agreement between the displays does not establish the data source, a fresh API response or exhaustive calendar accuracy.
 
+### Owner-confirmed manual testing — 30 December 2026
+
+- [x] Both the iPhone 18 Pro Max and iPhone 17e Simulators ran iOS 27.3. The application and medium widget worked on both and displayed **512** contributions. No obvious clipping or layout problems were visible on the smaller iPhone 17e.
+- [x] Authentication persisted on the iPhone 18 Pro Max Simulator. Disconnect and reconnect worked there.
+- [x] Themes opened and return navigation worked. The destination still displays “Coming Soon”.
+- [x] Automatic system appearance switching worked on iOS and macOS. Explicit theme selection is planned.
+
+These observations do not establish a fresh widget request, complete credential and cache removal, or resolution of the initial dash. No new automated tests accompanied this documentation update.
+
+### Visual follow-up
+
+- [ ] Review application button styling on both platforms.
+- [ ] Compare the apparently smaller iOS squares with macOS at measured content sizes. Review and improve visual consistency before implementing theme previews. Preserve the approved geometry pending separate approval.
+- [ ] After the stable multiplatform baseline, use the [shared rendering proposal](DESIGN.md#shared-widget-rendering-proposal) for the free themes and static catalogue previews.
+
 ### Shared contribution-loading defect
 
 **Open pre-release bug affecting macOS and iOS.** The owner saw “Connected to GitHub” alongside a dash instead of the annual total on both platforms. Refreshing or reopening can restore the number. On iOS the widget already showed 510 while the app showed a dash. The app later showed 510.
@@ -34,9 +49,9 @@ Acceptance requires automatic loading without reopening or manually refreshing, 
 
 ### Outstanding verification
 
-- [ ] Exercise Themes and native Back, manual token entry, Disconnect and reconnect, and authentication persistence after closing and reopening the app.
+- [ ] Verify missing, invalid and revoked credentials. Check that disconnect clears the widget and cache even during an outstanding request. Repeat authentication lifecycle checks on the smaller phone.
 - [ ] Confirm live GitHub API fetching, autonomous iOS widget refresh with the app closed, cache retention during network failures and recovery.
-- [ ] Check light and dark appearances across screens and widgets, including smaller iPhones, large text, safe areas and keyboard interaction. Only initial light rendering was observed.
+- [ ] Complete light and dark checks for all app and widget states, including large text, safe areas, scrolling and keyboard interaction on both phone sizes.
 - [ ] Run on the minimum iOS 17 runtime. The iOS 27.3 observation covers one Simulator configuration.
 - [ ] Deploy to the owner’s physical iPhone. Check both signed groups against the expanded plists, shared Keychain access, independent sign-in and persistence after reboot.
 - [ ] Complete signed macOS regression testing at the established build path, including both registration queries, signatures, app and desktop widget behaviour.
@@ -205,7 +220,7 @@ Historical inspection findings at the time of the audit. See the development log
 2. Deploy and test on the owner’s physical iPhone through Xcode.
 3. Complete signed macOS regression verification.
 4. Resolve shared functional bugs, including the [initial contribution-loading defect](#shared-contribution-loading-defect).
-5. Implement three free themes — System, Light and Dark. Themes currently displays “Coming Soon”.
+5. Establish a stable multiplatform baseline, then review shared widget styling and cross-platform consistency before adding catalogue previews and the free System, Light and Dark themes.
 6. Investigate secure cross-platform OAuth. Keep manual GitHub token authentication until that milestone and a separate implementation decision.
 7. Complete interface polish and accessibility improvements.
 8. Resolve the [macOS Widget Gallery icon](#widget-gallery-icon-release-check).

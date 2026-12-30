@@ -61,7 +61,7 @@ Public installation instructions will be provided with the initial release.
 
 GitTracker is being developed using Xcode and native Apple frameworks.
 
-Initial iOS Simulator rendering has been confirmed. Physical iPhone testing and signed macOS regression checks remain outstanding.
+The app and widget have been observed working on the iPhone 18 Pro Max and iPhone 17e Simulators running iOS 27.3. The iOS 17 minimum still needs runtime testing. Physical iPhone testing and signed macOS regression checks remain outstanding.
 
 ## Project Documentation
 

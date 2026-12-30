@@ -43,11 +43,19 @@ The iPhone sign-in and connected screens share a centred scrollable layout that 
 
 The medium widget shares the header, month labels, 24-week grid, intensity colours and independent year-to-date total. On iOS it measures the content area inside WidgetKit margins. When height is below 120 points or width below 270, smaller text and spacing leave more room for the grid. The square size fits both dimensions after reserving the header, labels and gaps. Side and gap are rounded down to display pixels. The Mac retains the fixed approved geometry, disabled margins and one-point trailing correction. WidgetKit controls actual refresh timing.
 
-### Initial Simulator review and proposed polish
+### Simulator review and proposed polish
 
-The owner liked the connected design in system light appearance on the iPhone 18 Pro Max Simulator (iOS 27.3). This observation covers one screen size and appearance. The current Themes page is a placeholder.
+The owner liked the connected design in system light appearance on the iPhone 18 Pro Max Simulator (iOS 27.3). On 30 December the owner also confirmed the smaller iPhone 17e Simulator layout and automatic system appearance switching on iOS and macOS. Review application button styling on both platforms and the apparent difference in square size before building previews. The current Themes page is a placeholder.
 
 For later owner review, preserve the current visual identity while considering a slightly larger standalone iPhone logo, clearer typography and hierarchy, a more prominent annual total, consistent button widths and styling, a green connection indicator, improved spacing, better adaptation across iPhone sizes and consistent light and dark appearances. These are proposals only.
+
+### Shared widget rendering proposal
+
+**Proposed, pending approval.** Keep one SwiftUI content view for the medium widget and future catalogue previews. It receives a date window, snapshot, display state, resolved layout and style. Keep date mapping, month labels, incomplete weeks and annual totals shared. WidgetKit owns timeline delivery, system margins and container treatment. The app supplies its own preview frame. Both hosts use the same layout calculation for equivalent content bounds and display scale.
+
+Centralise preferred dimensions, spacing, padding, radius, typography and colours in one style definition. Keep fixed desktop sizing and responsive phone fitting as small layout policies. Preserve current output during extraction. Review any visual changes separately.
+
+Plan a vertically scrolling Themes catalogue with a name, price or Free label, selection or eventual purchase button and large widget preview for each theme. All previews share one deterministic synthetic snapshot and fixed calendar reference, independent of the clock, account, cache and network. System follows appearance. Light and Dark resolve explicit palettes. Additional premium palettes should reuse the same content view. Catalogue pricing and purchase actions belong to the app. Purchasing remains deferred.
 
 ### Contribution-loading requirements
 
