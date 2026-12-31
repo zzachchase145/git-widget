@@ -77,202 +77,24 @@ struct Provider: TimelineProvider {
 struct SimpleEntry: TimelineEntry {
     let date: Date
     let snapshot: ContributionSnapshot?
-    enum State { case loading, disconnected, connected }
+    typealias State = ContributionWidgetView.State
     let state: State
 }
 
-struct ContributionGridLayout {
-    private(set) var side: CGFloat = 10
-    private(set) var gap: CGFloat = 3
-    let compact: Bool
-    var width: CGFloat { 24 * side + 23 * gap }
-    var headerHeight: CGFloat { compact ? 20 : 24 }
-    var labelHeight: CGFloat { compact ? 12 : 14 }
-    var spacing: CGFloat { compact ? 3 : 4 }
-    var textHeight: CGFloat { headerHeight + labelHeight + 2 * spacing }
+struct GitTrackerWidgetEntryView: View {
+    let entry: SimpleEntry
+    var appearance: WidgetAppearance = .baseline
 
-    static let desktop = ContributionGridLayout(compact: false)
-
-    static func fitting(_ size: CGSize, scale: CGFloat) -> ContributionGridLayout {
-        // WidgetKit already removed system margins. Reserve the header, labels and two gaps.
-        var layout = ContributionGridLayout(compact: size.height < 120 || size.width < 270)
-        let height = max(0, size.height - layout.textHeight)
-        // Start with the approved spacing ratio, then snap both dimensions to pixels.
-        let ratio = min(size.width / desktop.width, height / (7 * desktop.side + 6 * desktop.gap))
-        layout.gap = (desktop.gap * ratio * scale).rounded(.down) / scale
-        let side = min((size.width - 23 * layout.gap) / 24, (height - 6 * layout.gap) / 7)
-        layout.side = (side * scale).rounded(.down) / scale
-        return layout
-    }
-}
-
-// WIDGET ENTRY VIEW
-// --------------------------------------
-struct GitTrackerWidgetEntryView : View {
-    let entry: Provider.Entry
-    private let window: ContributionWindow
-
-    init(entry: Provider.Entry) {
-        self.entry = entry
-        window = ContributionWindow(date: entry.date)
-    }
-
-    private func dateForSquare(row: Int, column: Int) -> Date {
-        window.dateForSquare(row: row, column: column)
-    }
-
-    // FIRST FULL WEEK IDENTIFIER HELPER
-    // -----------------------------------
-    private func monthLabel(for column: Int) -> String? {
-        let calendar = window.calendar
-        let monday = dateForSquare(row: 0, column: column)
-        
-        let day = calendar.component(.day, from: monday)
-        let columnsRemaining = 24 - column
-        
-        if day <= 7 && columnsRemaining >= 2 {
-            return monday.formatted(.dateTime.month(.abbreviated))
-        }
-        return nil
-    }
-    
-    
-    // LEFT EDGE MONTH INDENTIFIER HELPER
-    // -------------------------------------
-    private func leftEdgeMonthLabel() -> String {
-        let leftEdgeDate = dateForSquare(row: 0, column: 0)
-        
-        return leftEdgeDate.formatted(.dateTime.month(.abbreviated))
-    }
-    
-    
-    // NEXT MONTH COLUMN IDENTIFIER HELPER
-    // -----------------------------------------
-    private func nextMonthLabelColumn() -> Int? {
-        for column in 1..<24 {
-            if monthLabel(for: column) != nil {
-                return column
-            }
-        }
-        
-        return nil
-    }
-    
-    
     #if os(iOS)
-    @Environment(\.displayScale) private var displayScale
+    private let sizing = ContributionWidgetView.Sizing.fitted
+    #else
+    private let sizing = ContributionWidgetView.Sizing.fixed
     #endif
 
     var body: some View {
-        if let snapshot = entry.snapshot {
-            #if os(iOS)
-            GeometryReader { bounds in
-                calendar(snapshot, layout: .fitting(bounds.size, scale: displayScale))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
-            #else
-            calendar(snapshot, layout: .desktop)
-                .padding(.trailing, 1)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            #endif
-        } else {
-            VStack(spacing: 6) {
-                Text("This Year's Contributions")
-                    .font(.system(size: 15, weight: .semibold))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.75)
-                switch entry.state {
-                case .loading:
-                    Text("Loading contributions…")
-                case .disconnected:
-                    Text("Open GitTracker to connect GitHub.")
-                case .connected:
-                    Text("Contributions are temporarily unavailable.")
-                }
-            }
-            .multilineTextAlignment(.center)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-    }
-
-    private func calendar(_ snapshot: ContributionSnapshot, layout: ContributionGridLayout) -> some View {
-        VStack(spacing: layout.spacing) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text("This Year's Contributions")
-                    .font(.system(size: layout.compact ? 13 : 15, weight: .semibold))
-                Spacer(minLength: 0)
-                if let total = snapshot.annualTotal(in: window) {
-                    Text(total, format: .number)
-                        .font(.system(size: layout.compact ? 16 : 19, weight: .bold))
-                        .monospacedDigit()
-                        .layoutPriority(1)
-                } else {
-                    Text("Unavailable").font(.caption)
-                }
-            }
-            .lineLimit(1)
-            .minimumScaleFactor(0.7)
-            .frame(width: layout.width, height: layout.headerHeight)
-
-            monthLabels(layout)
-            calendarGrid(snapshot, layout: layout)
-        }
-        .fixedSize()
-    }
-
-    private func monthLabels(_ layout: ContributionGridLayout) -> some View {
-        let side = layout.side
-        let gap = layout.gap
-        return HStack(spacing: gap) {
-            ForEach(0..<24, id: \.self) { column in
-                let normalLabel = monthLabel(for: column)
-                let label = if column == 0,
-                               let nextColumn = nextMonthLabelColumn(),
-                               nextColumn >= 2 {
-                    normalLabel ?? leftEdgeMonthLabel()
-                } else {
-                    normalLabel ?? ""
-                }
-
-                Color.clear
-                    .frame(width: side, height: layout.labelHeight)
-                    .overlay(alignment: .leading) {
-                        Text(label)
-                            .font(.system(size: layout.compact ? 10 : 12))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                            .frame(width: 2 * side + gap, alignment: .leading)
-                    }
-            }
-        }
-    }
-
-    private func calendarGrid(_ snapshot: ContributionSnapshot, layout: ContributionGridLayout) -> some View {
-        let side = layout.side
-        let gap = layout.gap
-        return VStack(alignment: .leading, spacing: gap) {
-            ForEach(0..<7, id: \.self) { row in
-                HStack(spacing: gap) {
-                    ForEach(0..<24, id: \.self) { column in
-                        if column != 23 || row <= window.currentRow {
-                            let day = snapshot.day(row: row, column: column, in: window)
-                            let square = RoundedRectangle(cornerRadius: side / 5)
-                            Group {
-                                if let level = day?.contributionLevel {
-                                    square.fill((level == .none ? Color.gray : Color.green).opacity(level.opacity))
-                                } else {
-                                    square.strokeBorder(Color.secondary.opacity(0.45), lineWidth: 1)
-                                }
-                            }
-                            .frame(width: side, height: side)
-                        }
-                    }
-                }
-                #if os(iOS)
-                .frame(width: layout.width, alignment: .leading)
-                #endif
-            }
-        }
+        ContributionWidgetView(window: ContributionWindow(date: entry.date),
+                               snapshot: entry.snapshot, state: entry.state,
+                               sizing: sizing, appearance: appearance)
     }
 }
 
@@ -287,12 +109,12 @@ struct GitTrackerWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: Provider()) { entry in
             
-            // MACOS VERSION COMPATIBILITY
+            let appearance = WidgetAppearance.baseline
             if #available(macOS 14.0, *) {
-                GitTrackerWidgetEntryView(entry: entry)
-                    .containerBackground(.fill.tertiary, for: .widget)
+                GitTrackerWidgetEntryView(entry: entry, appearance: appearance)
+                    .containerBackground(appearance.background, for: .widget)
             } else {
-                GitTrackerWidgetEntryView(entry: entry)
+                GitTrackerWidgetEntryView(entry: entry, appearance: appearance)
                     .padding()
                     .background()
             }

@@ -19,13 +19,18 @@ Both targets support iphoneos and iphonesimulator with a 17.0 minimum in Debug a
 - GitTracker/GitTracker-iOS-Info.plist supplements the generated app plist on iOS. GitTracker/GitTrackerWidget/Info.plist supplies the extension point and shared group template. Its group key is ignored on macOS.
 - KeychainHelper.swift uses SecTask on macOS and validates the expanded group on iOS. Its common query scopes all four Security operations. Tests/KeychainGroupTests.swift is a standalone configuration test outside both targets.
 - GitHubAuth.swift remains app-only. GitHubContributions.swift, KeychainHelper.swift and GitTrackerWidget.swift retain their existing membership. PhoneContent.swift provides the iOS-only layout used by SignInView and WelcomeView. ThemesView is shared.
-- GitTrackerWidget.swift defines ContributionGridLayout, the shared calendar and an iOS Debug-only synthetic grid preview. Tests/WidgetLayoutTests.swift checks desktop constants and phone sizing without running the timeline provider.
+- GitTrackerWidget.swift contains the WidgetKit adapter and an iOS Debug-only synthetic grid preview. Tests/WidgetLayoutTests.swift checks desktop constants and phone sizing without running the timeline provider.
 
-### Proposed rendering split — pending approval
+### Shared widget rendering — implemented 30 December 2026
 
-Today GitTrackerWidget.swift includes both the timeline provider and the shared SwiftUI calendar. Its populated iOS Debug preview uses synthetic values anchored to the current date. ThemesView has no preview yet.
+GitTracker/GitTrackerWidget/WidgetAppearance.swift defines WidgetAppearance and ContributionGridLayout. ContributionWidgetView.swift in the same folder owns the SwiftUI content and state rendering. Both files compile in both targets. GitTrackerWidget.swift retains the provider, adapter, configuration and a Debug sample anchored to the current date. ThemesView has no preview yet.
 
-If approved, place WidgetAppearance.swift (style and ContributionGridLayout) and ContributionWidgetView.swift (shared content) alongside GitTrackerWidget.swift with explicit app and extension membership. Keep WidgetKit configuration in GitTrackerWidget.swift. Add a fixed ThemePreviewSample.swift in the app folder when the catalogue is developed. Check synchronised folder membership and standalone test inputs whenever files move. See the [rendering proposal](DESIGN.md#shared-widget-rendering-proposal).
+Future catalogue previews should use a fixed sample with the [shared renderer](DESIGN.md#shared-widget-rendering). To test standalone layout and palette inheritance, reuse testdir from the offline tests below in fish.
+
+```fish
+env DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcrun swiftc -module-cache-path "$testdir/modules" GitTracker/GitTracker/GitHubContributions.swift GitTracker/GitTrackerWidget/WidgetAppearance.swift Tests/WidgetLayoutTests.swift -o "$testdir/layout"
+and "$testdir/layout"
+```
 
 ## Root-Level Files
 
@@ -156,7 +161,7 @@ ContributionWindow calculates day keys and query ranges. ContributionSnapshot va
 
 ### GitTrackerWidget.swift
 
-Contains the widget timeline provider, timeline entry model, contribution calendar interface and widget configuration.
+Contains the timeline provider, entry model, adapter to ContributionWidgetView and widget configuration.
 
 Primary components:
 
@@ -171,10 +176,7 @@ Responsibilities:
 - Retrieving the stored GitHub token.
 - Fetching updated contributions.
 - Creating WidgetKit timelines.
-- Rendering contribution totals.
-- Mapping calendar dates to grid squares.
-- Rendering month labels.
-- Rendering contribution intensity colours.
+- Supplying the shared renderer with entry data, sizing mode and appearance.
 
 The grid uses GitHub intensity levels and outlines missing dates.
 

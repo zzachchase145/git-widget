@@ -53,7 +53,9 @@
 		28D141A530951096003E4612 /* Exceptions for "GitTrackerWidget" folder in "GitTracker" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
+				ContributionWidgetView.swift,
 				GitTrackerWidget.swift,
+				WidgetAppearance.swift,
 			);
 			target = 28F67AF23059C48D0041FBA1 /* GitTracker */;
 		};

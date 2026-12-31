@@ -49,11 +49,11 @@ The owner liked the connected design in system light appearance on the iPhone 18
 
 For later owner review, preserve the current visual identity while considering a slightly larger standalone iPhone logo, clearer typography and hierarchy, a more prominent annual total, consistent button widths and styling, a green connection indicator, improved spacing, better adaptation across iPhone sizes and consistent light and dark appearances. These are proposals only.
 
-### Shared widget rendering proposal
+### Shared widget rendering
 
-**Proposed, pending approval.** Keep one SwiftUI content view for the medium widget and future catalogue previews. It receives a date window, snapshot, display state, resolved layout and style. Keep date mapping, month labels, incomplete weeks and annual totals shared. WidgetKit owns timeline delivery, system margins and container treatment. The app supplies its own preview frame. Both hosts use the same layout calculation for equivalent content bounds and display scale.
+**Implemented 30 December 2026.** Both targets compile ContributionWidgetView. It accepts a ContributionWindow, optional ContributionSnapshot, display state, sizing mode and WidgetAppearance. It renders the same header, month labels, incomplete weeks and calendar for either mode. The WidgetKit adapter supplies the entry date and state, selects fixed sizing on Mac or fitted sizing on iOS, and applies the appearance background to the widget container. A future preview should supply its own frame and apply the same background once around the shared view.
 
-Centralise preferred dimensions, spacing, padding, radius, typography and colours in one style definition. Keep fixed desktop sizing and responsive phone fitting as small layout policies. Preserve current output during extraction. Review any visual changes separately.
+Edit WidgetAppearance.baseline defaults for preferred dimensions, spacing, padding, radius, regular and compact fonts, alignments and colours. ContributionGridLayout resolves both modes from those values. The phone fits available space so changing a preferred size need not change its final side. The default palette uses ContributionLevel.opacity. A levelColors entry replaces the entire colour for that level. Future themes should copy the current baseline and override only their differences. Review geometry changes separately.
 
 Plan a vertically scrolling Themes catalogue with a name, price or Free label, selection or eventual purchase button and large widget preview for each theme. All previews share one deterministic synthetic snapshot and fixed calendar reference, independent of the clock, account, cache and network. System follows appearance. Light and Dark resolve explicit palettes. Additional premium palettes should reuse the same content view. Catalogue pricing and purchase actions belong to the app. Purchasing remains deferred.
 

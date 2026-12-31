@@ -37,7 +37,38 @@ These observations do not establish a fresh widget request, complete credential 
 
 - [ ] Review application button styling on both platforms.
 - [ ] Compare the apparently smaller iOS squares with macOS at measured content sizes. Review and improve visual consistency before implementing theme previews. Preserve the approved geometry pending separate approval.
-- [ ] After the stable multiplatform baseline, use the [shared rendering proposal](DESIGN.md#shared-widget-rendering-proposal) for the free themes and static catalogue previews.
+- [x] Extract the [shared renderer](DESIGN.md#shared-widget-rendering) and appearance configuration after owner approval at baseline a2619d5.
+- [x] Verify the extracted desktop widget in macOS dark appearance.
+- [x] Verify the iPhone 18 Pro Max widget in light and dark appearances and the iPhone 17e widget in light appearance on iOS 27.3 Simulators.
+- [ ] Verify macOS light appearance and iPhone 17e widget dark appearance. Keep the planned physical device and minimum OS checks open.
+- [ ] Use the shared view for future free themes and static catalogue previews.
+
+### Shared rendering verification — 30 December 2026
+
+Signed macOS Debug and unsigned Simulator Debug and generic iPhoneOS Release builds passed. Both targets compiled both shared files in each build. Mac signatures passed, both registration queries found one expected widget and the desktop extension executable path matched. Offline contribution, cache, refresh, session, Keychain group and layout checks passed, including 12,342 phone sizes and scales. All 64 synthetic before/after PNG pairs matched in macOS ImageRenderer, including simulated phone sizing. These comparisons exclude WidgetKit container treatment. The automated checks did not cover live authentication, device behaviour, gallery appearance or refresh.
+
+### Owner-confirmed macOS verification after extraction — 30 December 2026
+
+The owner built and launched the macOS app successfully. The initial test required reauthentication for an unknown reason. GitHub authentication worked and persisted across closing and reopening the app. The desktop widget displayed **513 contributions**. Dark appearance rendered correctly, with no noticeable visual differences after the shared rendering refactor.
+
+The owner removed and re-added the existing desktop widget as a precaution against seeing an older timeline. This does not establish that a fresh API request occurred.
+
+**Deferred to polishing.** After connecting, the app showed a dash until it was closed and reopened. The correct total then appeared with authentication intact. The cause remains unconfirmed. The macOS Widget Gallery still showed a placeholder instead of the GitTracker icon. Investigate and resolve both issues during polishing before release. Neither is established as a regression from the refactor.
+
+### Owner-confirmed iOS Simulator verification — 31 December 2026
+
+On both iOS 27.3 Simulators, the app launched in the connected state, the app and widget each displayed **513 contributions**, and the application icon appeared correctly. The owner saw no noticeable visual regressions after extraction. Calendar squares, spacing and month labels looked consistent with the previous implementation, with no visible clipping or overlap.
+
+| Simulator | Widget light | Widget dark |
+| --- | --- | --- |
+| iPhone 18 Pro Max | Verified | Verified |
+| iPhone 17e | Verified | Pending |
+
+**Remaining visual checks** include macOS light appearance and iPhone 17e widget dark appearance. Matching totals do not establish a fresh request. Physical iPhone, iOS 17 runtime and reliability checks remain open.
+
+### Future theme requirements
+
+Use the same baseline layout and shared renderer for macOS widgets, iOS widgets and in-app catalogue previews. Plan for solid colours, gradients, patterns and images as backgrounds, plus custom typography and contribution palettes. Every catalogue preview must use the same deterministic sample data, independent of the current date and live GitHub account.
 
 ### Shared contribution-loading defect
 
@@ -219,11 +250,11 @@ Historical inspection findings at the time of the audit. See the development log
 1. Complete iOS Simulator verification.
 2. Deploy and test on the owner’s physical iPhone through Xcode.
 3. Complete signed macOS regression verification.
-4. Resolve shared functional bugs, including the [initial contribution-loading defect](#shared-contribution-loading-defect).
+4. Resolve shared functional bugs. The [initial contribution-loading defect](#shared-contribution-loading-defect) is deferred to polishing.
 5. Establish a stable multiplatform baseline, then review shared widget styling and cross-platform consistency before adding catalogue previews and the free System, Light and Dark themes.
 6. Investigate secure cross-platform OAuth. Keep manual GitHub token authentication until that milestone and a separate implementation decision.
-7. Complete interface polish and accessibility improvements.
-8. Resolve the [macOS Widget Gallery icon](#widget-gallery-icon-release-check).
+7. Complete interface polish and accessibility improvements. Investigate and resolve the initial contribution-loading defect.
+8. During polishing, resolve the [macOS Widget Gallery icon](#widget-gallery-icon-release-check).
 9. Establish standalone Release packaging and test installation and updates, including the M1 MacBook.
 10. Complete security, reliability and App Store compliance reviews.
 11. Publish GitTracker for free.
@@ -305,7 +336,7 @@ Allow for WidgetKit scheduling. If no fresh timeline or changed data can be obse
 - [ ] Review code readability.
 - [ ] Finalise widget wording.
 - [x] Add the standalone transparent green T grid to the connected welcome screen and a native Themes link above Disconnect. The new page contains only centred “Coming Soon” text.
-- [ ] Review the signed macOS build visually. Check the transparent logo, open Themes, use Back and confirm the connected screen still shows the contribution total. The app sources compiled and linked and offline tests passed. Live navigation and the signed Xcode build remain unverified for this change.
+- [ ] Review the signed macOS build visually. Check the transparent logo, open Themes, use Back and confirm the connected screen still shows the contribution total. The app sources compiled and linked and offline tests passed. The signed build passed. The macOS navigation round trip still needs confirmation.
 - [ ] Finalise application interface.
 - [x] Create and integrate the application icon.
 - [x] Owner confirmed the approved green T in the Dock and application launcher.
